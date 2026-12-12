@@ -12,8 +12,19 @@ import { SLOT_ICONS } from './ExtensionSlot';
 import { toApp } from '../lib/basepath';
 import { searchIsMissing, searchUrl } from '../lib/search';
 import { addonPagePath, menuItemName, pagesInMenu } from '../lib/addonPages';
-import { MENUS, menuMove } from '../lib/actionMenu';
-import { USER_MENU_LOOK, USER_MENU_WORDS, userMenuGroups, whoIsSignedIn, type UserMenuItem } from '../lib/userMenu';
+import { MENUS } from '../lib/actionMenu';
+import {
+  USER_MENU_LOOK,
+  USER_MENU_WORDS,
+  avatarPress,
+  pressWhileOpen,
+  userMenuClosing,
+  userMenuGroups,
+  userMenuKey,
+  whoIsSignedIn,
+  type MenuClose,
+  type UserMenuItem,
+} from '../lib/userMenu';
 
 // Per-suggestion shape from /api/v1/search?q=…. Picks the fields we
 // actually render so we don't carry the whole catalogue payload around.
@@ -24,9 +35,6 @@ interface Suggestion {
   type: 'movie' | 'series' | 'music' | string;
   poster_url?: string;
 }
-
-/** What takes the focus when pressed: a press there keeps it. */
-const FOCUSABLE = 'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable="true"]';
 
 interface HeaderProps {
   /** Opens settings, the view of the rail's gear, from the avatar's menu. */
@@ -66,25 +74,48 @@ export function Header({ onSettings }: HeaderProps = {}) {
   const pages = useMemo(() => pagesInMenu(contributions), [contributions]);
   const groups = useMemo(() => userMenuGroups(pages.length), [pages.length]);
   const who = whoIsSignedIn(auth.user?.profile);
-  const wasOpen = useRef(false);
+
+  // Closes the menu as lib/userMenu.ts says for what closed it: the focus
+  // back on the avatar, the key or the press that closed it kept or not.
+  const closeMenu = (how: MenuClose, e?: { preventDefault(): void }) => {
+    const closing = userMenuClosing(how);
+    if (e && !closing.keepKey) e.preventDefault();
+    if (closing.focusAvatar) accountTrigger.current?.focus();
+    setAccountOpen(false);
+  };
 
   useEffect(() => {
     if (!accountOpen) return;
     MENUS.opened(closeAccount);
-    const onClick = (e: MouseEvent) => {
-      if (accountRef.current?.contains(e.target as Node)) return;
-      // A press on nothing that takes the focus: the focus goes back to
-      // the avatar, not to the page.
-      if (!(e.target as Element).closest?.(FOCUSABLE)) {
+    // A press outside it, on the page or on another control: it closes the
+    // menu and does nothing else, as on the phone - the focus doesn't move
+    // to what was pressed, and its click is taken before it reaches it.
+    let swallowUntil = 0;
+    const onDown = (e: MouseEvent) => {
+      const how = pressWhileOpen(accountRef.current?.contains(e.target as Node) ? (accountTrigger.current?.contains(e.target as Node) ? 'avatar' : 'menu') : 'outside');
+      if (how !== 'outside') return;
+      const closing = userMenuClosing(how);
+      if (closing.swallowPress) {
         e.preventDefault();
-        accountTrigger.current?.focus();
+        swallowUntil = Date.now() + 1000;
+        window.addEventListener('click', swallow, true);
       }
+      if (closing.focusAvatar) accountTrigger.current?.focus();
       setAccountOpen(false);
     };
-    window.addEventListener('mousedown', onClick);
+    const swallow = (e: MouseEvent) => {
+      window.removeEventListener('click', swallow, true);
+      if (Date.now() > swallowUntil) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener('mousedown', onDown, true);
     return () => {
       MENUS.closed(closeAccount);
-      window.removeEventListener('mousedown', onClick);
+      window.removeEventListener('mousedown', onDown, true);
+      // The click of the press that closed it comes after this: it is still
+      // taken, once.
+      window.setTimeout(() => window.removeEventListener('click', swallow, true), 1000);
     };
   }, [accountOpen, closeAccount]);
 
@@ -93,38 +124,17 @@ export function Header({ onSettings }: HeaderProps = {}) {
     if (accountOpen) accountItems.current[accountAt]?.focus();
   }, [accountOpen, accountAt]);
 
-  // Closed by a click on the avatar, which a browser may leave unfocused:
-  // where the focus was in the menu, and is now nowhere, it goes back to
-  // the avatar.
-  useEffect(() => {
-    if (accountOpen) {
-      wasOpen.current = true;
-      return;
-    }
-    if (!wasOpen.current) return;
-    wasOpen.current = false;
-    // After the click's own move of the focus, which a press elsewhere
-    // makes once the menu has gone.
-    const t = window.setTimeout(() => {
-      const at = document.activeElement;
-      if (!at || at === document.body) accountTrigger.current?.focus();
-    }, 0);
-    return () => window.clearTimeout(t);
-  }, [accountOpen]);
-
-  // The menu's items in their order (lib/userMenu.ts).
+  // The menu's items in their order (lib/userMenu.ts), and its keys.
   const accountCount = groups.reduce((n, g) => n + g.length, 0);
   const onAccountKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    const move = menuMove(e.key, accountAt, accountCount);
-    if (!move) return;
-    if ('focus' in move) {
+    const step = userMenuKey(e.key, accountAt, accountCount);
+    if (!step) return;
+    if ('focus' in step) {
       e.preventDefault();
-      setAccountAt(move.focus);
+      setAccountAt(step.focus);
       return;
     }
-    if (move.close === 'back') e.preventDefault();
-    accountTrigger.current?.focus();
-    setAccountOpen(false);
+    closeMenu(step.close, e);
   };
   const accountItem = (i: number) => ({
     ref: (el: HTMLButtonElement | null) => {
@@ -230,11 +240,11 @@ export function Header({ onSettings }: HeaderProps = {}) {
   };
 
   const go = (path: string) => {
-    setAccountOpen(false);
+    closeMenu('item');
     window.location.assign(toApp(path));
   };
   const signOut = () => {
-    setAccountOpen(false);
+    closeMenu('item');
     forgetWatchlistChoice(auth.user?.access_token);
     forgetContributions(auth.user?.access_token);
     forgetTabAccountData();
@@ -242,7 +252,7 @@ export function Header({ onSettings }: HeaderProps = {}) {
   };
   // The same view as the rail's gear, which stays at the rail's foot.
   const openSettings = () => {
-    setAccountOpen(false);
+    closeMenu('item');
     onSettings?.();
   };
   const renderItem = (item: UserMenuItem, i: number) => {
@@ -349,16 +359,21 @@ export function Header({ onSettings }: HeaderProps = {}) {
           // its right edge on the avatar's (the bar's padding, px-4).
           className="flex"
           onBlur={(e) => {
-            // The focus went elsewhere on the page: a click there, or Tab.
+            // The focus went elsewhere on the page, by a key.
             const to = e.relatedTarget as Node | null;
-            if (accountOpen && to && !accountRef.current?.contains(to)) setAccountOpen(false);
+            if (accountOpen && to && !accountRef.current?.contains(to)) closeMenu('focusLeft');
           }}
         >
           <button
             ref={accountTrigger}
             onClick={() => {
-              setAccountAt(0);
-              setAccountOpen((v) => !v);
+              const step = avatarPress(accountOpen);
+              if ('close' in step) {
+                closeMenu(step.close);
+                return;
+              }
+              setAccountAt(step.focus);
+              setAccountOpen(true);
             }}
             className="hover:ring-2 hover:ring-chino-accent/40 transition-shadow"
             title="Account"
@@ -368,24 +383,23 @@ export function Header({ onSettings }: HeaderProps = {}) {
             <Avatar size={36} />
           </button>
           {accountOpen && (
-            <div
-              role="menu"
-              aria-label="Account"
-              onKeyDown={onAccountKey}
-              className={`absolute right-4 top-full mt-1 ${USER_MENU_LOOK.sheet}`}
-            >
-              <div className={USER_MENU_LOOK.who}>
+            // The sheet: who is signed in at its top, outside the menu's
+            // items, and the menu, which a screen reader is told is theirs.
+            <div className={`absolute right-4 top-full mt-1 ${USER_MENU_LOOK.sheet}`}>
+              <div id="user-menu-who" className={USER_MENU_LOOK.who}>
                 <div className={USER_MENU_LOOK.name}>{who.name}</div>
                 {who.email ? <div className={USER_MENU_LOOK.email}>{who.email}</div> : null}
               </div>
-              {(() => {
-                let n = 0;
-                return groups.map((group, g) => (
-                  <div key={g} role="group" className={USER_MENU_LOOK.group}>
-                    {group.map((item) => renderItem(item, n++))}
-                  </div>
-                ));
-              })()}
+              <div role="menu" aria-label="Account" aria-describedby="user-menu-who" onKeyDown={onAccountKey}>
+                {(() => {
+                  let n = 0;
+                  return groups.map((group, g) => (
+                    <div key={g} role="group" className={USER_MENU_LOOK.group}>
+                      {group.map((item) => renderItem(item, n++))}
+                    </div>
+                  ));
+                })()}
+              </div>
             </div>
           )}
         </div>

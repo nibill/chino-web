@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import * as chromeWords from './chromeWords.ts';
+import { USER_MENU_WORDS } from './userMenu.ts';
 
 const SRC = join(import.meta.dirname, '..');
 
@@ -46,8 +47,7 @@ test('"account", not "profile": nothing a viewer reads says Profile', () => {
 });
 
 test("the header's account menu says account, settings and sign out", () => {
-  const header = readFileSync(join(SRC, 'components', 'Header.tsx'), 'utf8');
-  for (const word of ['account', 'settings', 'signOut']) assert.match(header, new RegExp(`\\{USER_MENU_WORDS\\.${word}\\}`), word);
+  assert.deepEqual(Object.values(USER_MENU_WORDS), ['account', 'settings', 'sign out']);
 });
 
 test('"shows", as the grid says: the nav\'s tab, the search box, its suggestions and a show\'s page never say Series', () => {

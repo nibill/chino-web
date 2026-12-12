@@ -7,11 +7,14 @@
 //
 // Its keys are an action menu's (actionMenu.ts menuMove): the arrows go round,
 // Home and End to the first and the last item, Esc closes it back to the
-// avatar, Tab closes it and lets the focus go on.
+// avatar, Tab closes it and lets the focus go on. What closes it, and where
+// the focus goes then, is userMenuClosing's: as on the phone, a press outside
+// it only closes it, and presses nothing under it.
 //
 // Pure: userMenu.test.ts runs it under node --test.
 
 import type { AvatarClaims } from './accountAvatar.ts';
+import { menuMove } from './actionMenu.ts';
 
 /** The menu's words (2.8): account · settings · sign out. */
 export const USER_MENU_WORDS = {
@@ -78,3 +81,64 @@ export const USER_MENU_LOOK = {
   pageTitle: 'shrink-0 max-w-[62.5%] break-words',
   pageAddon: 'ml-auto min-w-0 flex-1 text-right break-words text-chino-muted',
 } as const;
+
+// ─── what opens and closes it, and where the focus goes ──────────────────────
+
+/** What closes the menu: Esc, Tab, a press on the avatar, a press outside
+ *  it, the focus leaving it otherwise, or one of its items chosen. */
+export type MenuClose = 'escape' | 'tab' | 'avatar' | 'outside' | 'focusLeft' | 'item';
+
+/** What happens as it closes. */
+export interface MenuClosing {
+  /** The focus goes back to the avatar. */
+  focusAvatar: boolean;
+  /** The press that closed it presses nothing else: it doesn't move the
+   *  focus, nor click the control it landed on. */
+  swallowPress: boolean;
+  /** The key that closed it does what it would do after (Tab goes on from
+   *  the avatar). */
+  keepKey: boolean;
+}
+
+/** How the menu closes, by what closed it (2.C1, figure 2.7: "Esc, a click
+ *  outside it, or a second click on the avatar, and the focus goes back to
+ *  the avatar"; the phone app: a tap outside only closes it). */
+export function userMenuClosing(how: MenuClose): MenuClosing {
+  switch (how) {
+    case 'escape':
+    case 'avatar':
+      return { focusAvatar: true, swallowPress: false, keepKey: false };
+    case 'outside':
+      return { focusAvatar: true, swallowPress: true, keepKey: false };
+    case 'tab':
+      return { focusAvatar: true, swallowPress: false, keepKey: true };
+    case 'focusLeft':
+    case 'item':
+      return { focusAvatar: false, swallowPress: false, keepKey: true };
+  }
+}
+
+/** Where a press lands while the menu is open: in it, on the avatar, or
+ *  anywhere else. */
+export type MenuPress = 'menu' | 'avatar' | 'outside';
+
+/** What a press does while the menu is open: one in it leaves it open (an
+ *  item does its own); one on the avatar or outside it closes it. */
+export function pressWhileOpen(at: MenuPress): MenuClose | null {
+  return at === 'menu' ? null : at;
+}
+
+/** What a press on the avatar does: opens the menu with its first item
+ *  focused, or closes it. */
+export function avatarPress(open: boolean): { open: true; focus: number } | { close: MenuClose } {
+  return open ? { close: 'avatar' } : { open: true, focus: 0 };
+}
+
+/** What a key does in the menu of `count` items, item `at` focused: focus
+ *  another item, close it, or nothing (null). */
+export function userMenuKey(key: string, at: number, count: number): { focus: number } | { close: MenuClose } | null {
+  const move = menuMove(key, at, count);
+  if (!move) return null;
+  if ('focus' in move) return move;
+  return { close: move.close === 'back' ? 'escape' : 'tab' };
+}

@@ -57,11 +57,11 @@ test('"shows", as the grid says: the nav\'s tab, the search box, its suggestions
   const grid = read('sections', 'SeriesSection.tsx');
   assert.match(grid, />Shows</);
   assert.match(grid, /endOfList\(items\.length, 'shows'\)/);
-  // The side rail's and the phone's bottom bar's tab.
-  for (const nav of [read('chino', 'ChinoSidebar.tsx'), read('chino', 'ChinoMobileNav.tsx')]) {
-    assert.match(nav, /\{ id: 'series', label: 'Shows', icon: Tv \}/);
-    assert.doesNotMatch(nav, /label: 'Series'/);
-  }
+  // The phone's bottom bar's tab, and the rail's (lib/rail.ts, 2.C2).
+  const tabs = read('chino', 'ChinoMobileNav.tsx');
+  assert.match(tabs, /\{ id: 'series', label: 'Shows', icon: Tv \}/);
+  assert.doesNotMatch(tabs, /label: 'Series'/);
+  assert.match(readFileSync(join(SRC, 'lib', 'rail.ts'), 'utf8'), /\{ id: 'series', name: 'shows' \}/);
   // The search box and the kind under each suggestion.
   const header = read('Header.tsx');
   assert.match(header, /placeholder="Search movies, shows…"/);

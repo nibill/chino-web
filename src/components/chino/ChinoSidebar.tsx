@@ -1,6 +1,15 @@
 import { useEffect, useRef } from 'react';
-import { Home, Film, Tv, Settings, Zap, Bookmark } from 'lucide-react';
-import chinoIcon from '../../imports/chino_icon.svg';
+import { Home, Film, Tv, Settings, Zap, Bookmark, ChevronRight, type LucideIcon } from 'lucide-react';
+import { RAIL_LOOK, RAIL_VIEWS, RAIL_WORDS, railLook } from '../../lib/rail';
+
+/** Each view's icon. */
+const VIEW_ICONS: Record<(typeof RAIL_VIEWS)[number]['id'], LucideIcon> = {
+  home: Home,
+  movies: Film,
+  series: Tv,
+  watchlist: Bookmark,
+  zap: Zap,
+};
 
 interface ChinoSidebarProps {
   activeSection: string;
@@ -8,14 +17,6 @@ interface ChinoSidebarProps {
 }
 
 export function ChinoSidebar({ activeSection, onSectionChange }: ChinoSidebarProps) {
-  const menuItems = [
-    { id: 'home', label: 'Home', icon: Home },
-    { id: 'movies', label: 'Movies', icon: Film },
-    { id: 'series', label: 'Shows', icon: Tv },
-    { id: 'watchlist', label: 'Watchlist', icon: Bookmark },
-    { id: 'zap', label: 'Zap', icon: Zap },
-  ];
-
   // Single button cell shape, reused for logo + nav + settings so they
   // all align vertically. 64×64 outer (matches nav button inside p-2),
   // 24×24 inner icon, 8px corner radius.
@@ -58,21 +59,27 @@ export function ChinoSidebar({ activeSection, onSectionChange }: ChinoSidebarPro
           bar sit on the same baseline; border-b separates it from the
           nav, matching the design reference. */}
       <div className="h-[var(--chino-header)] pt-[var(--chino-safe-top)] shrink-0 flex items-center justify-center border-b border-chino-border">
+        {/* The mark ">c": the design system's chevron and the c of chino
+            (2.C2). */}
         <button
+          type="button"
           onClick={() => onSectionChange('home')}
-          title="Chino — Home"
-          className={`${cellBase} overflow-hidden hover:opacity-90`}
+          title={RAIL_WORDS.mark}
+          aria-label={RAIL_WORDS.mark}
+          className={`${cellBase} gap-0.5 hover:opacity-90`}
         >
-          <img src={chinoIcon} alt="Chino" className="w-full h-full" />
+          <ChevronRight className={RAIL_LOOK.chevron} strokeWidth={3} aria-hidden="true" />
+          <span className={RAIL_LOOK.c} aria-hidden="true">c</span>
         </button>
       </div>
 
       <nav
         ref={navRef}
+        aria-label={RAIL_WORDS.rail}
         className="flex-1 min-h-0 overflow-y-auto px-4 pt-4 space-y-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {menuItems.map((item) => {
-          const Icon = item.icon;
+        {RAIL_VIEWS.map((item) => {
+          const Icon = VIEW_ICONS[item.id];
           const isActive = activeSection === item.id;
           return (
             <button
@@ -82,16 +89,12 @@ export function ChinoSidebar({ activeSection, onSectionChange }: ChinoSidebarPro
                 else tabRefs.current.delete(item.id);
               }}
               onClick={() => onSectionChange(item.id)}
-              aria-label={item.label}
-              title={item.label}
+              aria-label={item.name}
+              title={item.name}
               aria-current={isActive ? 'page' : undefined}
-              className={`${cellBase} ${
-                isActive
-                  ? 'bg-chino-surface text-chino-accent'
-                  : 'text-chino-muted hover:bg-chino-surface hover:text-white'
-              }`}
+              className={`${cellBase} ${railLook(isActive)}`}
             >
-              <Icon className="w-6 h-6" />
+              <Icon className="w-6 h-6" aria-hidden="true" />
             </button>
           );
         })}
@@ -100,16 +103,12 @@ export function ChinoSidebar({ activeSection, onSectionChange }: ChinoSidebarPro
       <div className="shrink-0 p-4">
         <button
           onClick={() => onSectionChange('settings')}
-          aria-label="Settings"
-          title="Settings"
+          aria-label={RAIL_WORDS.settings}
+          title={RAIL_WORDS.settings}
           aria-current={activeSection === 'settings' ? 'page' : undefined}
-          className={`${cellBase} ${
-            activeSection === 'settings'
-              ? 'bg-chino-surface text-chino-accent'
-              : 'text-chino-muted hover:bg-chino-surface hover:text-white'
-          }`}
+          className={`${cellBase} ${railLook(activeSection === 'settings')}`}
         >
-          <Settings className="w-6 h-6" />
+          <Settings className="w-6 h-6" aria-hidden="true" />
         </button>
       </div>
     </aside>

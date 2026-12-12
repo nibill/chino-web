@@ -1,0 +1,47 @@
+// node --test (type stripping, Node >= 22.18). Excluded from the app's tsc program.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { RAIL_LOOK, RAIL_VIEWS, RAIL_WORDS, railLook } from './rail.ts';
+
+const rail = () => readFileSync(new URL('../components/chino/ChinoSidebar.tsx', import.meta.url), 'utf8');
+const classes = (look: string) => look.split(/\s+/);
+
+test('2.C2: the names lowercase, as tooltips and for screen readers: home, movies, shows, watchlist, zap, settings', () => {
+  assert.deepEqual(RAIL_VIEWS.map((v) => v.name), ['home', 'movies', 'shows', 'watchlist', 'zap']);
+  assert.deepEqual(RAIL_VIEWS.map((v) => v.id), ['home', 'movies', 'series', 'watchlist', 'zap']);
+  assert.equal(RAIL_WORDS.settings, 'settings');
+  const source = rail();
+  assert.match(source, /aria-label=\{item\.name\}\s+title=\{item\.name\}/);
+  assert.match(source, /aria-label=\{RAIL_WORDS\.settings\}\s+title=\{RAIL_WORDS\.settings\}/);
+  // Nothing capitalised is left: "Home" to "Settings".
+  assert.doesNotMatch(source, /(?:label|title)[:=] ?['"](?:Home|Movies|Shows|Watchlist|Zap|Settings)['"]/);
+});
+
+test('2.C2: the rail is a navigation named "views"', () => {
+  assert.equal(RAIL_WORDS.rail, 'views');
+  assert.match(rail(), /<nav\s+ref=\{navRef\}\s+aria-label=\{RAIL_WORDS\.rail\}/);
+});
+
+test('2.C2: the current view keeps its blue icon on the lighter square and gets a blue bar on its left edge', () => {
+  const current = classes(railLook(true));
+  for (const c of ['bg-chino-surface', 'text-chino-accent', 'relative', 'before:absolute', 'before:left-0', 'before:inset-y-0', 'before:w-0.5', 'before:bg-chino-accent']) {
+    assert.ok(current.includes(c), c);
+  }
+  for (const c of classes(railLook(false))) assert.doesNotMatch(c, /accent/, c);
+  const source = rail();
+  // The views and settings alike; told to screen readers as the current page.
+  assert.match(source, /className=\{`\$\{cellBase\} \$\{railLook\(isActive\)\}`\}/);
+  assert.match(source, /className=\{`\$\{cellBase\} \$\{railLook\(activeSection === 'settings'\)\}`\}/);
+  assert.equal(source.match(/aria-current=\{[^}]*'page' : undefined\}/g)?.length, 2);
+});
+
+test('2.C2: the mark ">c", drawn with the chevron, leads home; its tooltip and name "chino, home"', () => {
+  assert.equal(RAIL_WORDS.mark, 'chino, home');
+  const source = rail();
+  assert.match(source, /onClick=\{\(\) => onSectionChange\('home'\)\}\s+title=\{RAIL_WORDS\.mark\}\s+aria-label=\{RAIL_WORDS\.mark\}/);
+  assert.match(source, /<ChevronRight className=\{RAIL_LOOK\.chevron\}[^>]*\/>\s*<span className=\{RAIL_LOOK\.c\} aria-hidden="true">c<\/span>/);
+  assert.doesNotMatch(source, /Chino — Home|alt="Chino"/);
+  assert.ok(classes(RAIL_LOOK.chevron).includes('text-chino-accent'));
+  assert.ok(classes(RAIL_LOOK.c).includes('font-mono'));
+});

@@ -1,15 +1,18 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { ROW_HEADING } from '../MediaRow';
 import { agoText, dayText, type Card, type CardRow, type Detail, type Fact, type ListItem } from '../../lib/contributionContent';
 import { rowKeys } from '../../lib/contributionActions';
 import { cardPlaces, type CardPlaces } from '../../lib/addonCards';
+import { focusOnRead } from '../../lib/contributionProgress';
 import {
   AddonActionButton,
   AddonActionMenu,
   AddonCardLine,
   AddonHeading,
   AddonPicture,
+  AddonProgress,
   AddonStatus,
+  ProgressControl,
   type Busy,
   type OnAction,
   type OnOpen,
@@ -118,7 +121,7 @@ export function RowsTemplate({ rows, onOpen }: { rows: readonly CardRow[]; onOpe
  *  its status and how long ago - beside them on a computer, under them on a
  *  phone - and its menu. The row opens what it leads to, named by its title
  *  and described by the rest. */
-function ListRow({ item, onOpen, onAction, busy, now }: { item: ListItem; onOpen?: OnOpen; onAction?: OnAction; busy?: Busy; now: number }) {
+function ListRow({ item, rowKey, onOpen, onAction, busy, now }: { item: ListItem; rowKey: string; onOpen?: OnOpen; onAction?: OnAction; busy?: Busy; now: number }) {
   const id = useId();
   const ago = item.time ? agoText(item.time, now, personsLocale()) : '';
   const when = ago ? (
@@ -152,6 +155,7 @@ function ListRow({ item, onOpen, onAction, busy, now }: { item: ListItem; onOpen
             {when}
           </span>
         ) : null}
+        {item.progress ? <AddonProgress progress={item.progress} locale={personsLocale()} className="mt-3 md:mt-2 md:max-w-[26rem]" /> : null}
       </span>
       {status || when ? (
         <span id={`${id}-state`} className="hidden md:flex items-center gap-6 shrink-0 max-w-[40%]">
@@ -167,7 +171,7 @@ function ListRow({ item, onOpen, onAction, busy, now }: { item: ListItem; onOpen
   const described =
     [item.line ? `${id}-line` : '', item.note ? `${id}-note` : '', status || when ? `${id}-state` : ''].filter(Boolean).join(' ') || undefined;
   return (
-    <li className="flex items-start md:items-center gap-1 border-b border-chino-border">
+    <li data-row={rowKey} className="flex items-start md:items-center gap-1 border-b border-chino-border">
       {open && onOpen ? (
         <button
           type="button"
@@ -188,11 +192,15 @@ function ListRow({ item, onOpen, onAction, busy, now }: { item: ListItem; onOpen
       ) : (
         <span className="w-12 shrink-0" aria-hidden />
       )}
+      {item.progress ? <ProgressControl progress={item.progress} labelledBy={`${id}-title`} locale={personsLocale()} /> : null}
     </li>
   );
 }
 
-/** `list`: rows of one thing each, up to 50. */
+/** `list`: rows of one thing each, up to 50. Read again while something on
+ *  it is on its way (19.8), it keeps the focus on its row; where that row
+ *  left the list, on the row that took its place, else on the page's
+ *  heading. */
 export function ListTemplate({
   items,
   onOpen,
@@ -210,10 +218,55 @@ export function ListTemplate({
   // Each row keeps its key while rows before it come and go, so a row let
   // go of takes its own menu with it (rowKeys).
   const keys = rowKeys(items);
+  const list = useRef<HTMLUListElement>(null);
+  // The row that has the focus, and where it stood.
+  const focused = useRef<{ key: string; at: number; menu: boolean } | null>(null);
+  useLayoutEffect(() => {
+    const had = focused.current;
+    if (!had || !list.current) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active.isConnected) return;
+    const to = focusOnRead(had.key, had.at, keys);
+    if (to.to === 'row') {
+      const li = list.current.children[to.index] as HTMLElement | undefined;
+      const menu = li?.querySelector<HTMLElement>('button[aria-haspopup="menu"]');
+      (had.menu && menu ? menu : li?.querySelector<HTMLElement>('button'))?.focus();
+    } else if (to.to === 'heading') {
+      focused.current = null;
+      const heading = document.querySelector<HTMLElement>('main h1');
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus();
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keys.join('\n')]);
   return (
-    <ul className="border-t border-chino-border max-w-5xl">
+    <ul
+      ref={list}
+      className="border-t border-chino-border max-w-5xl"
+      onFocus={(e) => {
+        const li = (e.target as HTMLElement).closest<HTMLElement>('li[data-row]');
+        if (!li || !list.current) return;
+        focused.current = {
+          key: li.dataset.row ?? '',
+          at: Array.prototype.indexOf.call(list.current.children, li),
+          menu: !!(e.target as HTMLElement).closest('[aria-haspopup="menu"], [role="menu"]'),
+        };
+      }}
+      onBlur={(e) => {
+        // The person took the focus elsewhere: no row keeps it. A row that
+        // left the list with the focus is still focused.current.
+        const to = e.relatedTarget as Node | null;
+        if (to && !list.current?.contains(to)) focused.current = null;
+        const from = e.target as HTMLElement;
+        if (!to) queueMicrotask(() => {
+          if (from.isConnected && !list.current?.contains(document.activeElement)) focused.current = null;
+        });
+      }}
+    >
       {items.map((item, i) => (
-        <ListRow key={keys[i]} item={item} onOpen={onOpen} onAction={onAction} busy={busy} now={now} />
+        <ListRow key={keys[i]} rowKey={keys[i]} item={item} onOpen={onOpen} onAction={onAction} busy={busy} now={now} />
       ))}
     </ul>
   );
@@ -250,6 +303,7 @@ export function DetailTemplate({
   notice?: ReactNode;
 }) {
   const facts = detail.facts.map((f) => ({ label: f.label, value: factValue(f, now) }));
+  const titleId = useId();
   return (
     <article>
       <p className={`mb-3 font-mono text-[0.8125rem] text-chino-muted ${bylineFromComputer ? 'hidden md:block' : ''}`}>{addonTitle}</p>
@@ -260,7 +314,7 @@ export function DetailTemplate({
         </div>
         <div className="self-end md:self-start min-w-0">
           {detail.title ? (
-            <h1 className="font-mono text-2xl md:text-5xl font-semibold text-chino-fg break-words">{detail.title}</h1>
+            <h1 id={titleId} className="font-mono text-2xl md:text-5xl font-semibold text-chino-fg break-words">{detail.title}</h1>
           ) : null}
           {facts.length > 0 ? (
             <p className="mt-2 md:mt-4 font-mono text-sm text-chino-text break-words">
@@ -280,6 +334,12 @@ export function DetailTemplate({
           {detail.status ? (
             <div className="mt-4 flex">
               <AddonStatus status={detail.status} />
+            </div>
+          ) : null}
+          {detail.progress ? (
+            <div className="mt-4 max-w-3xl">
+              <ProgressControl progress={detail.progress} labelledBy={titleId} locale={personsLocale()} />
+              <AddonProgress progress={detail.progress} locale={personsLocale()} />
             </div>
           ) : null}
           {detail.actions.length > 0 ? (

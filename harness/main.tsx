@@ -27,6 +27,8 @@ import { viewOfPath } from '../src/lib/viewAddress';
 //   &list=        a list recorded as list-<name>: discover-off, after the page discover was switched off;
 //                 none, after every contribution of the sample was
 //                 switched off
+//   &progress=    the progresses recorded with all eight titles kept (19.C21): play, read again one after
+//                 the other; or one step: start, moving, sintel-ready, waiting
 //   &action=      how an action is answered: slow, refused, too-many, gone, failed, timeout, unreachable, hang, signed-out, signed-out-same or renewal-unreachable
 //   &strict=0     without React's StrictMode, whose effects run twice in development: as a build runs
 //
@@ -48,6 +50,12 @@ document.cookie = `harness-state=${encodeURIComponent(params.get('state') ?? '')
 document.cookie = `harness-kept=${params.get('kept') === '1' ? '1' : '0'}; path=/`;
 document.cookie = `harness-list=${encodeURIComponent(params.get('list') ?? '')}; path=/`;
 document.cookie = `harness-action=${encodeURIComponent(params.get('action') ?? '')}; path=/`;
+// A progress played (19.C21): `play` starts again from the first answer each
+// time the page opens; a step pins one.
+{
+  const progress = params.get('progress') ?? '';
+  document.cookie = `harness-progress=${encodeURIComponent(progress === 'play' ? `play-${Date.now()}` : progress)}; path=/`;
+}
 
 function first(list: readonly Contribution[], slot: Slot, template: Template): Contribution | null {
   return list.find((c) => c.slot === slot && c.template === template) ?? null;
@@ -99,6 +107,12 @@ const PAGES: [string, string][] = [
   ['/addon/sample/discover?', 'an addon\'s page with rows of cards, in the frame; the avatar\'s menu has the pages'],
   ['/addon/sample/kept?', 'an addon\'s page with a list'],
   ['/addon/sample/title?id=3&kind=movie', 'a page for one thing, with the values that opened it, and its action'],
+  ['/addon/sample/kept?progress=play', 'the list, eight titles kept, each on its way in a state of its own: it reads again every 5 seconds, then 30, as the recordings go (19.C21)'],
+  ['/addon/sample/title?id=3&kind=movie&progress=play', 'Sintel on its way: the bar moves, then it is ready and the page reads no more'],
+  ['/addon/sample/title?id=1&kind=movie&progress=start', 'Big Buck Bunny: its share not known, the small loader'],
+  ['/addon/sample/title?id=2&kind=movie&progress=start', 'Elephants Dream: stalled, the bar grey; read every 30 seconds'],
+  ['/addon/sample/title?id=4&kind=movie&progress=start', 'Tears of Steel: failed, the bar red; read no more'],
+  ['/addon/sample/title?id=8&kind=series&progress=start', 'Pioneer One: a show partly there, the episodes'],
   ['/addon/sample/discover?list=discover-off', 'a page an admin switched off: the list read without it, the app goes back one step'],
   ['/addon/sample/gone?', 'a page the server doesn\'t offer: the app goes back one step'],
   ['/settings?', 'settings, further down: the group addons, each addon with what it adds; none with list=none'],
@@ -246,7 +260,7 @@ function Routed() {
 }
 
 /** The words of the harness's own in an address: never a value of a page's. */
-const HARNESS_WORDS = ['kept', 'state', 'list', 'action', 'strict'];
+const HARNESS_WORDS = ['kept', 'state', 'list', 'action', 'strict', 'progress'];
 
 void loadRuntimeConfig().then(() => {
   const cfg = getRuntimeConfig();

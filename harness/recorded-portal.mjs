@@ -5,7 +5,7 @@
 // /api/portal goes to that portal-api instead, and only /api/config is
 // answered here.
 //
-// Four cookies the page sets choose what is answered:
+// Five cookies the page sets choose what is answered:
 //   harness-kept=1    the answers recorded after three titles were kept; a
 //                     keep the harness answers sets it, so the page read again
 //                     shows the title kept, and a let go clears it
@@ -20,6 +20,15 @@
 //                     empty     the content with nothing in it
 //                     long      every text as long as its field takes, cut by portal-api with "…"
 //                     nopicture no picture, one of another host's, and one that isn't there
+//   harness-progress= the answers recorded with all eight titles kept, each
+//                     on its way in a state of its own (19.C21): `play`, or
+//                     any other word that changes when the page is opened
+//                     again, answers the list and a title's page as a page
+//                     that reads again saw them, one after the other - at
+//                     once, a quarter of a minute on, once Sintel was ready,
+//                     once only what waits and what failed was left - and
+//                     then the last again; start, moving, sintel-ready or
+//                     waiting answers that one alone
 //   harness-action=   how an action is answered, else as recorded for its
 //                     route and its values:
 //                     slow       as recorded, 3 seconds late
@@ -169,6 +178,30 @@ function emptied(body) {
   return body;
 }
 
+// ─── a progress, read again (19.C21) ──────────────────────────────────────────
+
+/** The steps of the recorded progresses, in the order they were recorded. */
+const PROGRESS_STEPS = ['start', 'moving', 'sintel-ready', 'waiting'];
+const stepOf = (name) => PROGRESS_STEPS.find((s) => name.endsWith(`-${s}`)) ?? 'start';
+/** How many times a page that plays them read an address. */
+const progressReads = new Map();
+
+/** The recorded progress for `url`: pinned to a step, or the next one played. */
+function progressAnswer(answers, url, how) {
+  const recordedFor = answers
+    .filter((a) => /-progress(-|$)/.test(a.name) && a.request.method === 'GET' && same(a.request.path, url) && a.status === 200)
+    .sort((a, b) => PROGRESS_STEPS.indexOf(stepOf(a.name)) - PROGRESS_STEPS.indexOf(stepOf(b.name)));
+  if (recordedFor.length === 0) return null;
+  if (PROGRESS_STEPS.includes(how)) {
+    const at = PROGRESS_STEPS.indexOf(how);
+    return [...recordedFor].reverse().find((a) => PROGRESS_STEPS.indexOf(stepOf(a.name)) <= at) ?? recordedFor[0];
+  }
+  const key = `${how} ${url}`;
+  const n = progressReads.get(key) ?? 0;
+  progressReads.set(key, n + 1);
+  return recordedFor[Math.min(n, recordedFor.length - 1)];
+}
+
 // ─── the actions ─────────────────────────────────────────────────────────────
 
 /** The values an action was sent with, as the recordings hold them. */
@@ -268,7 +301,9 @@ export function recordedPortal({ live }) {
         if (state === 'failed') return send(res, 502, { code: 'addon_failed' });
         if (state === 'gone') return send(res, 404, { code: 'no_such_contribution' });
 
-        const recordedFor = answers.filter((a) => a.request.method === 'GET' && same(a.request.path, url) && a.status === 200);
+        const progress = jar['harness-progress'] ? progressAnswer(answers, url, jar['harness-progress']) : null;
+        if (progress) return send(res, 200, progress.body);
+        const recordedFor = answers.filter((a) => !/-progress(-|$)/.test(a.name) && a.request.method === 'GET' && same(a.request.path, url) && a.status === 200);
         let answer = recordedFor.find((a) => afterKeeping(a.name) === kept) ?? recordedFor[0];
         // Words the sample found nothing for, as it answers them.
         if (!answer && url.startsWith(`${LIST}/sample/find?`)) answer = answers.find((a) => a.name === 'find-none');

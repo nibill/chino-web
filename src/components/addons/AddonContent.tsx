@@ -65,7 +65,7 @@ export function AddonContent({
   /** The cards' width, where the place's posters have another than a row's. */
   cardWidth?: number;
 }) {
-  const { shown: read, retry, reread } = useContributionContent(contribution, values, place);
+  const { shown: read, retry, reread, told } = useContributionContent(contribution, values, place);
   const actions = useContributionActions(contribution, reread);
   const running = acts && place === 'page';
   const onAction: OnAction | undefined = running ? actions.onAction : onActionGiven;
@@ -170,6 +170,11 @@ export function AddonContent({
       {byline}
       {shownWithin ? null : warning}
       {body}
+      {/* What a read again changed, told once: a step, an end (19.8). There
+          before anything is told, so a screen reader hears it when it comes. */}
+      <p role="status" className="sr-only">
+        {told}
+      </p>
       {running && actions.asking ? <AddonQuestion question={actions.asking} returnTo={actions.askedFrom} onCancel={actions.cancel} onConfirm={actions.confirm} /> : null}
     </div>
   );

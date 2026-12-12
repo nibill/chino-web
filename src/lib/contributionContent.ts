@@ -25,6 +25,7 @@
 import { CONTRIBUTIONS_PATH, CONTRIBUTION_KEY, plainText, type Contribution } from './contributions.ts';
 import { failureReason } from './loadFailure.ts';
 import { AGE_AS_DAY_FROM, ageText } from './notices.ts';
+import { progressOf, type Progress } from './contributionProgress.ts';
 
 // ─── the limits ──────────────────────────────────────────────────────────────
 
@@ -129,6 +130,8 @@ export interface ListItem {
   status: Status | null;
   /** RFC 3339; '' for none. */
   time: string;
+  /** How far it is on its way, under the row's lines (19.C21); null for none. */
+  progress: Progress | null;
   open: ContentOpen | null;
   actions: ContentAction[];
 }
@@ -139,6 +142,8 @@ export interface Detail {
   facts: Fact[];
   text: string;
   status: Status | null;
+  /** How far it is on its way, under the status (19.C21); null for none. */
+  progress: Progress | null;
   actions: ContentAction[];
   sections: CardRow[];
 }
@@ -360,6 +365,7 @@ function listItemOf(v: unknown, addon: string): ListItem | null {
     picture: pictureOf(v.picture, addon),
     status: statusOf(v.status),
     time: timeOf(v.time),
+    progress: progressOf(v.progress),
     open,
     actions: actionsOf(v.actions),
   };
@@ -402,6 +408,7 @@ export function contentOf(raw: unknown, c: Pick<Contribution, 'addon' | 'key' | 
           facts: factsOf(raw.facts, CONTENT_LIMITS.detailFact),
           text: plainText(raw.text, CONTENT_LIMITS.detailText),
           status: statusOf(raw.status),
+          progress: progressOf(raw.progress),
           actions: actionsOf(raw.actions),
           sections: cardRowsOf(raw.sections, c.addon, CONTENT_LIMITS.sections),
         },

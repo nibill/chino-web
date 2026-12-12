@@ -79,16 +79,23 @@ async function call(name, method, path, { body, headers = {} } = {}) {
   return record;
 }
 
-/** Lets go of every title the kept list holds, recording nothing. */
+/** Lets go of every title the kept list holds, recording nothing; how many. */
 async function letGoOfAll() {
   const { parsed } = await ask('GET', of('kept'));
+  let n = 0;
   for (const row of parsed?.items ?? []) {
     const letGo = (row.actions ?? []).find((a) => a.key === 'let-go');
-    if (letGo) await ask('POST', action('kept', 'let-go'), { body: letGo.with });
+    if (letGo) {
+      await ask('POST', action('kept', 'let-go'), { body: letGo.with });
+      n++;
+    }
   }
+  return n;
 }
 
-await letGoOfAll();
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+const letGoFirst = await letGoOfAll();
 
 // The list, and the same list asked again with its tag.
 const list = await call('list', 'GET', `${LIST}?schema=1`);
@@ -183,6 +190,48 @@ await call('let-go-series', 'POST', action('kept', 'let-go'), { body: { id: 8 } 
 await call('keep-no-such-action', 'POST', action('title', 'nope'), { body: { id: 3 } });
 
 await letGoOfAll();
+
+// A progress in every state (19.C21): all eight titles kept, each one plays a
+// state of its copy from the moment it was kept (the sample's README, "A
+// progress, in every state"). The list and the pages are recorded as a page
+// that reads again sees them: at once, a quarter of a minute on, once Sintel
+// is ready, and once only what waits and what failed is left. portal-api
+// keeps an answer with a progress for 4 seconds, so the reads are further
+// apart. About seven minutes.
+const PROGRESS = [
+  'kept-progress', 'kept-progress-moving', 'kept-progress-sintel-ready', 'kept-progress-waiting',
+  'title-progress-sintel', 'title-progress-sintel-moving', 'title-progress-sintel-ready',
+  'title-progress-bunny', 'title-progress-dream', 'title-progress-tears', 'title-progress-series',
+];
+if (!only || PROGRESS.some((n) => only.has(n))) {
+  // Ten actions a minute: a minute's rest after letting go of an earlier run's.
+  if ((await letGoOfAll()) > 0 || letGoFirst > 0 || !only) await sleep(61_000);
+  const kept = Date.now();
+  for (const id of [3, 1, 2, 4, 8, 5, 6, 7]) {
+    const { res } = await ask('POST', action('title', 'keep'), { body: { id } });
+    if (!res.ok) throw new Error(`keeping ${id} answered ${res.status}`);
+  }
+  const at = (s) => sleep(Math.max(0, kept + s * 1000 - Date.now()));
+  await at(5);
+  await call('kept-progress', 'GET', of('kept'));
+  await call('title-progress-sintel', 'GET', of('title', '?kind=movie&id=3'));
+  await call('title-progress-bunny', 'GET', of('title', '?kind=movie&id=1'));
+  await call('title-progress-dream', 'GET', of('title', '?kind=movie&id=2'));
+  await call('title-progress-tears', 'GET', of('title', '?kind=movie&id=4'));
+  await call('title-progress-series', 'GET', of('title', '?kind=series&id=8'));
+  await at(20);
+  await call('kept-progress-moving', 'GET', of('kept'));
+  await call('title-progress-sintel-moving', 'GET', of('title', '?kind=movie&id=3'));
+  // Sintel is 2.2 GB at 12 MB/s: ready about 3 minutes on.
+  await at(195);
+  await call('kept-progress-sintel-ready', 'GET', of('kept'));
+  await call('title-progress-sintel-ready', 'GET', of('title', '?kind=movie&id=3'));
+  // Big Buck Bunny is ready 5 minutes on, Pioneer One 6.
+  await at(375);
+  await call('kept-progress-waiting', 'GET', of('kept'));
+  await sleep(61_000);
+  await letGoOfAll();
+}
 
 // Last: more actions in a minute than portal-api takes of one person for one
 // addon (ten), with one that changes nothing - letting go of a title not

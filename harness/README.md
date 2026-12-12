@@ -34,6 +34,9 @@ catalog (`standin-catalog.mjs`, the reference demo's open titles):
 | `/addon/sample/kept` | an addon's page with a list |
 | `/addon/sample/title?id=3&kind=movie` | a page for one thing, with the values that opened it (19.5.4), and its action **keep** (19.7) |
 | `/addon/sample/kept?kept=1` | the list, three titles kept: each row's menu has **let go**, which asks first |
+| `/addon/sample/kept?progress=play` | the list, all eight titles kept, each on its way in a state of its own (19.C21): it reads itself again every 5 seconds, each read answered by the next recording, then every 30 once only what waits and what failed is left |
+| `/addon/sample/title?id=3&kind=movie&progress=play` | a page for one thing on its way: the bar moves, then the title is ready and the page reads no more |
+| `/addon/sample/title?id=1&kind=movie&progress=start` | `id=1` a share not known (the small loader), `id=2` stalled (grey, every 30 seconds), `id=4` failed (red, read no more), `kind=series&id=8` a show partly there |
 | `/addon/sample/discover?list=discover-off` | the page an admin switched off: the list is read without it, and the app goes back one step (19.12) |
 | `/addon/sample/gone` | a page the list doesn't name: the app goes back one step |
 | `/search?q=sin` | the bell in the header, as on each of these pages: the person's notices (19.5.6). Two open the sample's page for one thing, under **open page**; one about a library title names it too, and opens the title; one has a link, one leads nowhere |
@@ -60,6 +63,10 @@ token it had: the app sends nothing more and, after 15 seconds, says the
 addon didn't answer) and `renewal-unreachable` (as `signed-out`, but the
 stand-in's first renewal can't reach the sign-in service: the app says the
 addon didn't answer, and the next press renews the sign-in again).
+`progress=` answers the list and the page for one thing from the recordings
+with all eight titles kept: `play` one after the other, as a page that reads
+again saw them, and the last again after them; `start`, `moving`,
+`sintel-ready` or `waiting` that one alone.
 `strict=0`, on any page, draws it without
 React's StrictMode, whose effects run twice in development, so a page asks as
 a build does.
@@ -131,6 +138,8 @@ own posters (MPL-2.0), by `recorded/pictures.json`.
 | `kept.json` | the list, three titles kept: each with its status, its time and **let go** |
 | `title-sintel-kept.json`, `find-sintel-kept.json`, `about-sintel-kept.json` | what keeping changed: a status and **let go**, a badge, a fact with a time |
 | `let-go-sintel.json`, `let-go-tears.json`, `let-go-series.json` | the action **let go**, three times: its toast |
+| `kept-progress.json`, `kept-progress-moving.json`, `kept-progress-sintel-ready.json`, `kept-progress-waiting.json` | the list with all eight titles kept, recorded with zaentrum/sample-addon#11 and zaentrum/zaentrum-portal#45 (19.C21): 5 seconds on - Sintel's share known, Big Buck Bunny's not, Elephants Dream stalled, Tears of Steel failed, Pioneer One partly there, the others kept - then 20 seconds on, once Sintel was ready (195), and once only what waits and what failed was left (375) |
+| `title-progress-sintel.json`, `-sintel-moving`, `-sintel-ready`, `-bunny`, `-dream`, `-tears`, `-series` | the page for one thing of each of them, 5 seconds on; Sintel's also 20 and 195 seconds on |
 | `let-go-too-many.json` | an action past ten in a minute: `429`, with `Retry-After` |
 
 ## Recording them again

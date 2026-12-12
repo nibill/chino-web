@@ -10,7 +10,8 @@ import {
   type Shown,
 } from '../lib/contributionContent';
 import type { Contribution } from '../lib/contributions';
-import { afterReread } from '../lib/contributionActions';
+import { afterReread, rowKeys } from '../lib/contributionActions';
+import { readsAgain, thingsOf, toldOnRead, type ReadsAgain, type WithProgress } from '../lib/contributionProgress';
 import { acceptLanguage } from '../lib/people';
 import { tabMayWrite } from '../auth/tabAccount';
 
@@ -21,6 +22,14 @@ import { tabMayWrite } from '../auth/tabAccount';
 // stopped, and what it answers shows nowhere (askContent).
 
 const LOADING: ContentRead = { phase: 'loading' };
+
+/** The rows or the page a read shows, with their progresses; null for none. */
+function thingsShown(read: ContentRead) {
+  return read.phase === 'answered' ? thingsOf(read.content, (items: readonly WithProgress[]) => rowKeys(items as unknown as Parameters<typeof rowKeys>[0])) : null;
+}
+
+/** Whether the page is seen: not a tab in the background, not minimised. */
+const pageSeen = () => typeof document === 'undefined' || document.visibilityState !== 'hidden';
 
 /**
  * What a place shows of contribution `c`, with the values it hands over;
@@ -36,7 +45,7 @@ export function useContributionContent(
   c: Pick<Contribution, 'addon' | 'addonTitle' | 'key' | 'template'>,
   values: Readonly<Record<string, string>>,
   place: Place,
-): { shown: Shown; retry: () => void; reread: (then?: () => void) => void } {
+): { shown: Shown; retry: () => void; reread: (then?: () => void) => void; told: string } {
   const auth = useAuth();
   // The bearer of the moment, read when a read goes: a renewed sign-in asks
   // nothing again.
@@ -57,6 +66,18 @@ export function useContributionContent(
   };
   const latest = useRef({ c, values, place });
   latest.current = { c, values, place };
+  // A read again while something is on its way (19.8): stopped by a read
+  // again after an action - which reads the same, later - and the place going.
+  const poll = useRef<{ stop: () => void; settled: () => void } | null>(null);
+  const stopPoll = (settle: boolean) => {
+    const p = poll.current;
+    poll.current = null;
+    p?.stop();
+    if (settle) p?.settled();
+  };
+  const pacer = useRef<ReadsAgain | null>(null);
+  // What a screen reader is told once a page read again.
+  const [told, setTold] = useState('');
 
   useEffect(() => {
     stopAgain();
@@ -88,6 +109,7 @@ export function useContributionContent(
       return;
     }
     stopAgain();
+    stopPoll(true);
     const { c: now, values: with_, place: at } = latest.current;
     const languages = acceptLanguage(typeof navigator === 'undefined' ? [] : navigator.languages);
     again.current = askContent((path, init) => fetch(path, init), now, with_, at, bearer, languages, window, (next) => {
@@ -99,5 +121,54 @@ export function useContributionContent(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [address]);
 
-  return { shown: shownFor(place, read, c.addonTitle, waited), retry: () => setAsked((n) => n + 1), reread };
+  // A page that shows a progress reads itself again while it is seen, at
+  // the pace of what it shows (lib/contributionProgress.ts readsAgain).
+  useEffect(() => {
+    if (place !== 'page') return;
+    const pace = readsAgain(
+      window,
+      (settled) => {
+        const bearer = bearerNow.current;
+        // An action's read again is under way: it reads the same.
+        if (again.current || !bearer || !tabMayWrite(bearer)) {
+          settled();
+          return;
+        }
+        const { c: now, values: with_, place: at } = latest.current;
+        const languages = acceptLanguage(typeof navigator === 'undefined' ? [] : navigator.languages);
+        const stop = askContent((path, init) => fetch(path, init), now, with_, at, bearer, languages, window, (next) => {
+          poll.current = null;
+          setRead((before) => afterReread(before, next));
+          settled();
+        });
+        poll.current = { stop, settled };
+      },
+      pageSeen(),
+    );
+    pacer.current = pace;
+    const onVisibility = () => pace.seen(pageSeen());
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      pace.stop();
+      stopPoll(false);
+      pacer.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [address, signedIn, asked, place]);
+
+  // What shows sets the pace, from now; and what changed is told.
+  const before = useRef<ContentRead>(LOADING);
+  useEffect(() => {
+    const now = thingsShown(read);
+    pacer.current?.shown(now);
+    const was = thingsShown(before.current);
+    before.current = read;
+    if (place !== 'page' || !was || !now) return;
+    const locale = typeof navigator === 'undefined' ? undefined : navigator.languages?.[0] ?? navigator.language;
+    const said = toldOnRead(was, now, locale);
+    if (said.length > 0) setTold(said.join('. '));
+  }, [read, place]);
+
+  return { shown: shownFor(place, read, c.addonTitle, waited), retry: () => setAsked((n) => n + 1), reread, told };
 }

@@ -18,6 +18,7 @@ import {
   type Status,
   type Tone,
 } from '../../lib/contributionContent';
+import { progressLook, spokenValue, valueLine, type Progress, type ProgressState } from '../../lib/contributionProgress';
 
 // The parts an addon's templates are drawn with (docs/chino, addons in the
 // apps, 19.5 and 19.6): the heading that names the addon, chino's own card
@@ -135,6 +136,68 @@ export function AddonStatus({ status }: { status: Status }) {
       {status.state === 'warning' || status.state === 'error' ? <span className="sr-only">{status.state}: </span> : null}
       <span className="truncate">{status.text}</span>
     </span>
+  );
+}
+
+/** The bar's colour by its state, the design system's: on its way
+ *  state-information (#58A6FF), waiting state-neutral (#AEB8C2), failed
+ *  state-error (#F85149); its track border-2 (#2A3142). */
+const PROGRESS_TONE: Readonly<Record<ProgressState, string>> = {
+  active: 'bg-[#58A6FF]',
+  waiting: 'bg-[#AEB8C2]',
+  failed: 'bg-[#F85149]',
+};
+
+/**
+ * A progress (19.C21, figures 19.19 to 19.22, 19.30 and 19.31): the design
+ * system's progress bar - a track 0.25rem high and square, the part done at
+ * the share in its state's colour - and under it, 0.5rem apart, the value
+ * line the app writes, in the mono face at 0.75rem. Where the share isn't
+ * known there is no bar: the small loader before the value line while it is
+ * on its way, the value line alone while it waits or failed. What is drawn
+ * here says nothing to a screen reader: the control does (ProgressControl),
+ * named by the row's or the page's title.
+ */
+export function AddonProgress({ progress, locale, className = '' }: { progress: Progress; locale: string | undefined; className?: string }) {
+  const look = progressLook(progress);
+  const line = valueLine(progress, locale);
+  if (!look.bar && !look.loader && !line) return null;
+  return (
+    <span aria-hidden className={`flex flex-col gap-2 min-w-0 ${className}`} data-progress={progress.state}>
+      {look.bar ? (
+        <span className="relative block h-1 bg-chino-border-2 overflow-hidden">
+          <span
+            className={`absolute inset-y-0 left-0 ${PROGRESS_TONE[look.state]} transition-[width] duration-200 ease-out motion-reduce:transition-none`}
+            style={{ width: `${look.share}%` }}
+          />
+        </span>
+      ) : null}
+      {line || (!look.bar && look.loader) ? (
+        <span className="flex items-start gap-1.5 min-w-0">
+          {!look.bar && look.loader ? (
+            <span className="shrink-0 inline-flex mt-[0.0625rem] text-chino-accent">
+              <Snake size="0.75rem" />
+            </span>
+          ) : null}
+          <span className="min-w-0 font-mono text-xs leading-[1.4] text-chino-fg break-words">{line}</span>
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/**
+ * The progress as the platform's own control, for a screen reader alone:
+ * the browser's progress element, named by `labelledBy` - the row's or the
+ * page's title - with its value in words, "62%, 1.4 of 2.2 GB". Without a
+ * share it has no value, as a progress whose end isn't known.
+ */
+export function ProgressControl({ progress, labelledBy, locale }: { progress: Progress; labelledBy: string; locale: string | undefined }) {
+  const text = spokenValue(progress, locale);
+  return progress.share !== null ? (
+    <progress className="sr-only" max={100} value={progress.share} aria-labelledby={labelledBy} aria-valuetext={text} />
+  ) : (
+    <progress className="sr-only" aria-labelledby={labelledBy} aria-valuetext={text} />
   );
 }
 
@@ -507,7 +570,7 @@ export function AddonActionButton({
  *  lit, the gap running round it once in four seconds; standing still where
  *  the person asks for less motion (index.css). 14 px at the usual text
  *  size, in the colour of the text around it. */
-export function Snake() {
+export function Snake({ size: shown = '0.875rem' }: { size?: string } = {}) {
   const size = 14;
   const stroke = 2;
   const side = size - stroke;
@@ -517,8 +580,8 @@ export function Snake() {
   return (
     <svg
       viewBox={`0 0 ${size} ${size}`}
-      width="0.875rem"
-      height="0.875rem"
+      width={shown}
+      height={shown}
       fill="none"
       aria-hidden
       focusable={false}

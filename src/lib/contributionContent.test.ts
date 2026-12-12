@@ -347,7 +347,7 @@ test('19.C8: detail - blank then grey; a page for one thing is never empty; coul
   assert.deepEqual(shownFor('page', { phase: 'failed', status: 502 }, ADDON, true), { shows: 'failed', reason: "Sample addon didn't answer." });
   const bare = contentOf({ template: 'detail', addon: 'sample', key: 'title' }, TITLE)!;
   assert.equal(isEmpty(bare), false);
-  assert.deepEqual(bare, { template: 'detail', detail: { title: '', picture: '', facts: [], text: '', status: null, actions: [], sections: [] } });
+  assert.deepEqual(bare, { template: 'detail', detail: { title: '', picture: '', facts: [], text: '', status: null, progress: null, actions: [], sections: [] } });
 
   const body = bodyOf('title-sintel-kept');
   body.title = LONG;

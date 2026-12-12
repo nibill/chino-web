@@ -62,7 +62,9 @@ export const PHONE_LOOK = {
 // was (search, 9.4.1 item 1, 9.6.2): on another page the field closes and
 // empties, and the focus is back on the icon; on the search's own page
 // (/search?q=…) the search is the page, so the back arrow leaves it, one step
-// back where the app was before it, else home.
+// back where the app was before it, else home. A view chosen - a tab on a
+// phone - closes the search too, the field emptied, and the focus stays on
+// the tab that was pressed (9.6.2).
 
 /** Whether the field is open as the bar first shows: on the search's page,
  *  with its words. */
@@ -83,10 +85,13 @@ export interface SearchStep {
   focus: 'field' | 'icon' | null;
 }
 
-/** What the search icon or the back arrow does, on the search's page or on
- *  another. */
-export function phoneSearchStep(press: 'icon' | 'back', onSearchPage: boolean): SearchStep {
+/** What the search icon, the back arrow or a view chosen (a tab) does, on
+ *  the search's page or on another. A tab leaves the focus where its press
+ *  put it, on the tab, and the search's page goes by the view's own address
+ *  (2.C6), so nothing is left by the search. */
+export function phoneSearchStep(press: 'icon' | 'back' | 'tab', onSearchPage: boolean): SearchStep {
   if (press === 'icon') return { open: true, empty: false, leave: false, focus: 'field' };
+  if (press === 'tab') return { open: false, empty: true, leave: false, focus: null };
   if (onSearchPage) return { open: false, empty: false, leave: true, focus: null };
   return { open: false, empty: true, leave: false, focus: 'icon' };
 }

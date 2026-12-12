@@ -33,7 +33,9 @@ test("2.C3: the current tab is blue, with a blue bar on its top edge; none while
 });
 
 test('2.C3: the bar and the tabs 56 px high on a phone, the avatar 28 px, all touched on 48 px', () => {
-  // The bar's and the tabs' heights are the stylesheet's, below 768 px.
+  // The bar's and the tabs' heights are the stylesheet's, below 768 px:
+  // CSS variables the header, the tabs, an addon's page bar and zap's
+  // height all read, so there is no rule in src/lib to test instead.
   const css = readFileSync(new URL('../index.css', import.meta.url), 'utf8');
   const phone = css.match(/@media not all and \(min-width: 768px\) \{[\s\S]*?\n  \}/)?.[0] ?? '';
   assert.match(phone, /--chino-header: calc\(3\.5rem \+ var\(--chino-safe-top\)\)/);
@@ -68,6 +70,12 @@ test('2.C3: on another page the back arrow closes the field and empties it, the 
 
 test("2.C3: on the search's page the back arrow closes the search and the page returns as it was (9.4.1, 9.6.2)", () => {
   assert.deepEqual(phoneSearchStep('back', true), { open: false, empty: false, leave: true, focus: null });
+});
+
+test('2.C3: a tab chosen closes the search and empties the field, the focus left on the tab, on any page (9.6.2)', () => {
+  for (const onSearchPage of [false, true]) {
+    assert.deepEqual(phoneSearchStep('tab', onSearchPage), { open: false, empty: true, leave: false, focus: null });
+  }
 });
 
 test("2.C3: the field is open from the start only on the search's page, with its words", () => {

@@ -46,9 +46,12 @@ interface HeaderProps {
   onSettings?: () => void;
   /** Opens home, from chino in the phone's bar. */
   onHome?: () => void;
+  /** The view the frame shows: choosing another, a tab on a phone, closes
+   *  the search (9.6.2). */
+  view?: string;
 }
 
-export function Header({ onSettings, onHome }: HeaderProps = {}) {
+export function Header({ onSettings, onHome, view }: HeaderProps = {}) {
   const auth = useAuth();
   const streamToken = useStreamToken();
   // Initialise the search input from the URL on the /search page so a
@@ -71,7 +74,7 @@ export function Header({ onSettings, onHome }: HeaderProps = {}) {
   useLayoutEffect(() => {
     if (onSearchPage) markEntry();
   }, [onSearchPage]);
-  const searchPress = (press: 'icon' | 'back') => {
+  const searchPress = (press: 'icon' | 'back' | 'tab') => {
     const step = phoneSearchStep(press, onSearchPage);
     if (step.leave) {
       leavePage();
@@ -87,6 +90,18 @@ export function Header({ onSettings, onHome }: HeaderProps = {}) {
     if (step.focus === 'field') searchInput.current?.focus();
     else if (step.focus === 'icon') searchIcon.current?.focus();
   };
+  // A view chosen - a tab - closes an open search, the focus left on the
+  // tab (lib/phoneFrame.ts). Not as the bar first shows.
+  const shownView = useRef(view);
+  useEffect(() => {
+    if (shownView.current === view) return;
+    shownView.current = view;
+    const step = phoneSearchStep('tab', onSearchPage);
+    setSearchOpen(step.open);
+    if (step.empty) setQ('');
+    setOpen(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view]);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [active, setActive] = useState<number>(-1);
   const wrapRef = useRef<HTMLDivElement | null>(null);

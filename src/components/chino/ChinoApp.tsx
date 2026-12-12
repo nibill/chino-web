@@ -92,12 +92,12 @@ export function ChinoApp({ initialSearchQuery, initialSection, page }: ChinoAppP
           <>
             {/* A phone shows the page's own bar in place of its bar. */}
             <div className="hidden md:block">
-              <Header onSettings={() => changeSection('settings')} onHome={() => changeSection('home')} />
+              <Header onSettings={() => changeSection('settings')} onHome={() => changeSection('home')} view={activeSection} />
             </div>
             {onPage.bar}
           </>
         ) : (
-          <Header onSettings={() => changeSection('settings')} onHome={() => changeSection('home')} />
+          <Header onSettings={() => changeSection('settings')} onHome={() => changeSection('home')} view={activeSection} />
         )}
 
         {/* Below md, the room the phone's bottom bar covers: its 56 px

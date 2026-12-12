@@ -14,6 +14,7 @@ import {
   groupWords,
   groupsSaid,
   libraryDoneFor,
+  oldButtonsShow,
   saidFor,
   searchGroupsOf,
   searchPosterWidth,
@@ -314,8 +315,9 @@ test('19.C9: the groups stand after the library\'s titles and cast & crew, and w
   const groups = at('<SearchGroups ');
   const buttons = at('<ExtensionSlot slot="search.empty"');
   assert.ok(headline < library && library < people && people < failed && failed < groups && groups < buttons);
-  // An addon's buttons show as before: where the library could be searched and found nothing.
-  assert.match(page, /\{!loading && !catalogError && total === 0 && peopleList\.length === 0 \? \(\s*<ExtensionSlot slot="search\.empty" vars=\{\{ q: query \}\} \/>/);
+  // An addon's buttons show where the library could be searched and found
+  // nothing, and no addon adds a group to search (19.C22, oldButtonsShow).
+  assert.match(page, /\{!loading && !catalogError && total === 0 && peopleList\.length === 0 && oldButtons \? \(\s*<ExtensionSlot slot="search\.empty" vars=\{\{ q: query \}\} \/>/);
 });
 
 test('19.C9: a group for each contribution to search.group, two at the most, in the order of the list', () => {
@@ -474,4 +476,35 @@ test('19.C9: every text of the group follows the browser\'s text size: no size i
     assert.doesNotMatch(file, /\b(leading|tracking)-\[[0-9.]+px\]/);
     assert.doesNotMatch(file, /fontSize/);
   }
+});
+
+// ─── the old buttons (19.C22) ────────────────────────────────────────────────
+
+test("19.C22: where an addon adds a group to search, a search that found nothing shows no buttons of search.empty", () => {
+  // The sample adds a group to search: its button of search.empty goes,
+  // whether its group shows for the words or not.
+  assert.equal(oldButtonsShow(LIST.contributions, 'answered'), false);
+  // Kept from before while the list is asked again: still a group, still none.
+  assert.equal(oldButtonsShow(LIST.contributions, 'waiting'), false);
+  assert.equal(oldButtonsShow(LIST.contributions, 'unreachable'), false);
+  // A group past the two search shows is a group too.
+  const third = [
+    contribution('one', 'a', 'search.group', 'first'),
+    contribution('two', 'b', 'search.group', 'second'),
+  ] as Contribution[];
+  assert.equal(oldButtonsShow(third, 'answered'), false);
+});
+
+test('19.C22: on a server where no addon adds a group to search, the buttons stay as before', () => {
+  // Every contribution of the sample switched off: the list names none.
+  const none = contributionListOf(recorded('list-none').body)!;
+  assert.equal(oldButtonsShow(none.contributions, 'answered'), true);
+  assert.equal(oldButtonsShow(NO_CONTRIBUTIONS.contributions, 'answered'), true);
+  // Other slots don't count.
+  assert.equal(oldButtonsShow([contribution('one', 'a', 'title.section', 'a section')] as Contribution[], 'answered'), true);
+  // A server that offers no list, or a list that can't be read: as before.
+  assert.equal(oldButtonsShow([], 'off'), true);
+  assert.equal(oldButtonsShow([], 'unreachable'), true);
+  // The list still asked for, none kept: they wait, so they don't show and then go.
+  assert.equal(oldButtonsShow([], 'waiting'), false);
 });

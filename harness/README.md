@@ -24,7 +24,8 @@ catalog (`standin-catalog.mjs`, the reference demo's open titles):
 | Address | What |
 |---|---|
 | `/search?q=el` | search: the library's titles, then the groups of the server's addons (19.5.1) |
-| `/search?q=hero` | search where the library holds nothing: its heading, the groups, then the buttons of `search.empty` |
+| `/search?q=hero` | search where the library holds nothing: its heading, then the groups; no buttons of `search.empty`, as the sample adds a group to search (19.C22) |
+| `/search?q=hero&list=none` | the same on a server where no addon adds a group to search: the heading, then the buttons of `search.empty` |
 | `/i/demo-sintel` | a movie's page: "More like this", then the sections of the server's addons (19.5.2) |
 | `/i/demo-pioneer-one` | a series' page without "More like this": its episodes, then the sections, last on the page |
 | `/i/demo-coffee-run` | a title the catalog holds no TMDB id for: the sample's sections take one, and none shows |

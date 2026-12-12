@@ -7,6 +7,8 @@ import { toApp } from '../lib/basepath';
 import { searchGroups, searchHeadline } from '../lib/search';
 import { ExtensionSlot } from './ExtensionSlot';
 import { SearchGroups } from './addons/SearchGroups';
+import { useContributions, useContributionsKnown } from '../hooks/useContributions';
+import { oldButtonsShow } from '../lib/searchGroups';
 import { FailureDetails, shownCase, useSignInAgain } from './CouldntLoad';
 import { TRY_AGAIN, canTryAgain, caseOf, failureReason, failureStatus } from '../lib/loadFailure';
 import { RotateCw } from 'lucide-react';
@@ -69,6 +71,9 @@ export function SearchPage({ query }: SearchPageProps) {
   // quarter of a second after the last key, from the second character on;
   // their cards are as wide as the titles' posters.
   const groupWords = useGroupWords(query);
+  // The old buttons of search.empty go where an addon adds a group (19.C22).
+  const { contributions } = useContributions();
+  const oldButtons = oldButtonsShow(contributions, useContributionsKnown());
   const page = useRef<HTMLDivElement>(null);
   const posterWidth = useSearchPosterWidth(page);
 
@@ -148,9 +153,10 @@ export function SearchPage({ query }: SearchPageProps) {
               they are answered, never holding the library's back. */}
           <SearchGroups words={groupWords} libraryDone={!loading} cardWidth={posterWidth} />
 
-          {/* No titles matched: offer any addon-contributed actions (e.g. a
-              "request" button from the acquisition addon). Empty in core. */}
-          {!loading && !catalogError && total === 0 && peopleList.length === 0 ? (
+          {/* No titles matched: an addon's buttons of the old slot
+              search.empty - only on a server where no addon adds a group to
+              search (19.C22, lib/searchGroups.ts oldButtonsShow). */}
+          {!loading && !catalogError && total === 0 && peopleList.length === 0 && oldButtons ? (
             <ExtensionSlot slot="search.empty" vars={{ q: query }} />
           ) : null}
         </>

@@ -98,7 +98,8 @@ const ACTION_STATES = ['', 'slow', 'refused', 'too-many', 'gone', 'failed', 'tim
 /** The app's own pages that place what the addons add, with the frame. */
 const PAGES: [string, string][] = [
   ['/search?q=el', 'search: the library\'s results, then the groups of the addons'],
-  ['/search?q=hero', 'search: nothing in the library, then the groups, then the buttons of search.empty'],
+  ['/search?q=hero', 'search: nothing in the library, then the groups; no buttons of search.empty, as the sample adds a group (19.C22)'],
+  ['/search?q=hero&list=none', 'search: nothing in the library, on a server where no addon adds a group: the buttons of search.empty'],
   ['/search?q=sin', "the bell: the sample's notices, two of which open its page for one thing, under open page (19.5.6)"],
   ['/search?q=sin&list=title-off', 'the bell, the page for one thing switched off: a notice that opens it only marks it read'],
   ['/i/demo-sintel?', 'a movie\'s page: "More like this", then the sections of the addons'],

@@ -1,8 +1,9 @@
 // An addon's group in search (docs/chino, addons in the apps, 19.5.1): a
 // group of its own for each contribution to `search.group`, two at the most,
 // after the library's own results - under the titles and cast & crew, and
-// where the library found nothing under its "No results", before an addon's
-// buttons of the slot `search.empty`.
+// where the library found nothing under its "No results". The buttons of the
+// old slot `search.empty` show there only on a server where no addon adds a
+// group to search (19.C22, oldButtonsShow).
 //
 // The group is asked with the words of the library's search, from the second
 // character on, a quarter of a second after the last key (wordsPause), and it
@@ -14,7 +15,7 @@
 //
 // Pure: searchGroups.test.ts runs it under node --test.
 
-import { SLOT_LIMITS, inSlot, type Contribution } from './contributions.ts';
+import { SLOT_LIMITS, inSlot, type Contribution, type ListKnown } from './contributions.ts';
 import type { Timers } from './contributionContent.ts';
 
 /** A group is asked from the second character of the words on. */
@@ -41,6 +42,21 @@ export function groupWords(query: string): string | null {
  *  order of the list, two at the most. */
 export function searchGroupsOf(list: readonly Contribution[]): Contribution[] {
   return inSlot(list, 'search.group').slice(0, SLOT_LIMITS['search.group']);
+}
+
+/**
+ * Whether a search that found nothing shows the buttons of the old slot
+ * `search.empty` (19.C22; 19.5.1, 19.9): not where the person's list of
+ * contributions holds one to `search.group` - whether that group shows for
+ * these words or not, is empty, failed or not yet answered - and only on a
+ * server where no addon adds a group to search. While the list is still
+ * asked for and none is kept from before, they wait, so they don't show and
+ * then go; where the server offers no list, or it can't be read, they show
+ * as before.
+ */
+export function oldButtonsShow(list: readonly Contribution[], known: ListKnown): boolean {
+  if (inSlot(list, 'search.group').length > 0) return false;
+  return known !== 'waiting';
 }
 
 /** What a screen reader hears of a group, after the library's count (19.13):

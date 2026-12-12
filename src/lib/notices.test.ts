@@ -638,3 +638,16 @@ test('19.C13: the words', () => {
   assert.equal(OPEN_PAGE, 'open page');
   assert.equal(targetWords({ kind: 'page', path: '/addon/sample/title?id=3&kind=movie' }), OPEN_PAGE);
 });
+
+test("#31: the bell's unread count is sized in rem and grows with the person's text size, in the bell's corner", () => {
+  const bell = readFileSync(new URL('../components/NoticesBell.tsx', import.meta.url), 'utf8');
+  // No text in px.
+  assert.doesNotMatch(bell, /text-\[[\d.]+px\]/);
+  const badge = bell.match(/<span\s+aria-hidden="true"\s+className="([^"]*)"\s*>\s*\{badgeText\(unread\)\}/)?.[1] ?? '';
+  const classes = badge.split(/\s+/);
+  // 10 px at the default 16 px, in rem; its box in rem too, so it grows with it.
+  assert.ok(classes.includes('text-[0.625rem]'), badge);
+  for (const c of ['min-w-4', 'h-4', 'leading-4']) assert.ok(classes.includes(c), c);
+  // Held in the bell's top right corner.
+  for (const c of ['absolute', 'top-0.5', 'right-0.5']) assert.ok(classes.includes(c), c);
+});

@@ -122,7 +122,7 @@ function BellAndList() {
         {unread > 0 ? (
           <span
             aria-hidden="true"
-            className="absolute top-0.5 right-0.5 min-w-4 h-4 px-1 bg-chino-accent text-chino-bg font-mono text-[10px] font-bold leading-4 text-center"
+            className="absolute top-0.5 right-0.5 min-w-4 h-4 px-1 bg-chino-accent text-chino-bg font-mono text-[0.625rem] font-bold leading-4 text-center"
           >
             {badgeText(unread)}
           </span>

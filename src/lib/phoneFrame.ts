@@ -1,0 +1,55 @@
+// The web's frame on a phone held upright (docs/chino, the frame, section
+// 2.4.1, figures 2.8 and 2.9; change 2.C3): a bar with chino led by the design
+// system's chevron, the search icon, the bell and the avatar; five tabs at the
+// foot, zap the fifth, each its icon alone and named for a screen reader, the
+// current one blue with a blue bar on its top edge. Settings is in the
+// avatar's menu (2.C1), no longer a tab.
+//
+// The bar and the tabs are 56 px high each, the avatar 28 px, and everything
+// that can be touched answers on 48 px at least. Below 768 px, as the web
+// tells a phone today (2.C4 changes that).
+//
+// Pure: phoneFrame.test.ts runs it under node --test.
+
+/** The product's name, in the bar (2.8). */
+export const PRODUCT_NAME = 'chino';
+
+/** The phone's tabs, in their order, each with the name a screen reader says
+ *  (2.8: "home · movies · shows · watchlist · zap"). `id` is the view's. */
+export const PHONE_TABS = [
+  { id: 'home', name: 'home' },
+  { id: 'movies', name: 'movies' },
+  { id: 'series', name: 'shows' },
+  { id: 'watchlist', name: 'watchlist' },
+  { id: 'zap', name: 'zap' },
+] as const;
+
+/** The view's tab, or null where none is current: settings, search, an
+ *  addon's page. */
+export function currentTab(view: string): string | null {
+  return PHONE_TABS.some((t) => t.id === view) ? view : null;
+}
+
+/** The search icon's name for a screen reader (2.8), and the back arrow's
+ *  that closes the field it opens (the design system's top bar). */
+export const SEARCH_WORDS = {
+  open: 'search',
+  close: 'close search',
+} as const;
+
+/** The avatar's size: 28 px on a phone, 36 px on a computer, as today. */
+export const AVATAR_SIZE = { phone: 28, computer: 36 } as const;
+
+/** Its sizes and looks, in rem so they grow with the text. */
+export const PHONE_LOOK = {
+  /** A control in the bar: 48 px square at least on a phone. */
+  touch: 'min-w-[3rem] min-h-[3rem] flex items-center justify-center',
+  /** chino, led by the chevron in blue: the design system's product name,
+   *  in the mono face, bold, lowercase. */
+  product: 'min-h-[3rem] pl-3.5 pr-2 flex items-center gap-2 font-mono font-bold text-[0.9375rem] text-chino-text hover:text-chino-fg',
+  chevron: 'w-4 h-4 text-chino-accent',
+  /** A tab: the bar's height and an equal share of its width. */
+  tab: 'relative flex-1 min-h-[3rem] flex items-center justify-center transition-colors',
+  tabCurrent: 'text-chino-accent before:absolute before:top-0 before:inset-x-0 before:h-0.5 before:bg-chino-accent',
+  tabOther: 'text-chino-muted hover:text-chino-text',
+} as const;

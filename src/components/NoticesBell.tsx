@@ -107,12 +107,14 @@ function BellAndList() {
   };
 
   return (
-    <div ref={rootRef} className="relative">
+    // On a phone the bell answers on 48 px (docs/chino, the frame, 2.4.1):
+    // its 36 and 6 px around it, kept clear of its neighbours.
+    <div ref={rootRef} className="relative mx-1.5 md:mx-0">
       <button
         ref={bellRef}
         type="button"
         onClick={toggle}
-        className="relative p-2 text-chino-text hover:bg-chino-surface rounded-lg transition-colors"
+        className="relative p-2 text-chino-text hover:bg-chino-surface rounded-lg transition-colors before:absolute before:-inset-1.5 md:before:hidden"
         title="Notices"
         aria-label={bellLabel(unread)}
         aria-haspopup="dialog"

@@ -1,4 +1,4 @@
-import { Search, LogOut, Settings, User } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Search, LogOut, Settings, User } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useAuth } from 'react-oidc-context';
 import { useStreamToken } from '../hooks/useStreamToken';
@@ -27,6 +27,7 @@ import {
   type MenuClose,
   type UserMenuItem,
 } from '../lib/userMenu';
+import { AVATAR_SIZE, PHONE_LOOK, PRODUCT_NAME, SEARCH_WORDS } from '../lib/phoneFrame';
 
 // Per-suggestion shape from /api/v1/search?q=…. Picks the fields we
 // actually render so we don't carry the whole catalogue payload around.
@@ -41,9 +42,11 @@ interface Suggestion {
 interface HeaderProps {
   /** Opens settings, the view of the rail's gear, from the avatar's menu. */
   onSettings?: () => void;
+  /** Opens home, from chino in the phone's bar. */
+  onHome?: () => void;
 }
 
-export function Header({ onSettings }: HeaderProps = {}) {
+export function Header({ onSettings, onHome }: HeaderProps = {}) {
   const auth = useAuth();
   const streamToken = useStreamToken();
   // Initialise the search input from the URL on the /search page so a
@@ -53,6 +56,24 @@ export function Header({ onSettings }: HeaderProps = {}) {
     return new URLSearchParams(window.location.search).get('q') ?? '';
   });
   const [open, setOpen] = useState(false);
+  // On a phone the search is an icon in the bar, which opens the field
+  // across the whole bar, with a back arrow that gives the bar back
+  // (docs/chino, the frame, 2.4.1; search, 9.4.1; 2.C3). Open from the start
+  // where the address holds words, on the search's page. A computer always
+  // shows the field.
+  const [searchOpen, setSearchOpen] = useState(() => q.trim() !== '');
+  const searchInput = useRef<HTMLInputElement | null>(null);
+  const searchIcon = useRef<HTMLButtonElement | null>(null);
+  const openSearch = () => {
+    setSearchOpen(true);
+    // In the same press, so a phone brings up its keyboard.
+    window.setTimeout(() => searchInput.current?.focus(), 0);
+  };
+  const closeSearch = () => {
+    setSearchOpen(false);
+    setOpen(false);
+    window.setTimeout(() => searchIcon.current?.focus(), 0);
+  };
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [active, setActive] = useState<number>(-1);
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -310,12 +331,24 @@ export function Header({ onSettings }: HeaderProps = {}) {
     // iPhone's home screen app the page is drawn under the translucent
     // status bar, and the header's background reaches up behind it while
     // its search and buttons stay under it. Without an inset, 64 px.
-    <header className="relative h-[var(--chino-header)] pt-[var(--chino-safe-top)] bg-chino-bg border-b border-chino-border flex items-center justify-between px-4">
-      <div ref={wrapRef} className="flex-1 max-w-xl relative">
+    <header className="relative h-[var(--chino-header)] pt-[var(--chino-safe-top)] bg-chino-bg border-b border-chino-border flex items-center justify-between px-1 md:px-4">
+      {/* A phone's bar: chino, led by the chevron; it leads home. */}
+      {!searchOpen ? (
+        <button type="button" onClick={onHome} className={`md:hidden ${PHONE_LOOK.product}`}>
+          <ChevronRight className={PHONE_LOOK.chevron} strokeWidth={3} aria-hidden="true" />
+          {PRODUCT_NAME}
+        </button>
+      ) : (
+        <button type="button" onClick={closeSearch} aria-label={SEARCH_WORDS.close} title={SEARCH_WORDS.close} className={`md:hidden shrink-0 text-chino-text ${PHONE_LOOK.touch}`}>
+          <ArrowLeft className="w-5 h-5" aria-hidden="true" />
+        </button>
+      )}
+      <div ref={wrapRef} className={`${searchOpen ? 'flex-1 mr-2' : 'hidden'} md:mr-0 md:block md:flex-1 max-w-xl relative`}>
         <form onSubmit={submit}>
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-chino-muted" />
             <input
+              ref={searchInput}
               type="search"
               value={q}
               onChange={(e) => { setQ(e.target.value); setOpen(true); }}
@@ -355,12 +388,23 @@ export function Header({ onSettings }: HeaderProps = {}) {
         )}
       </div>
 
-      <div className="flex items-center gap-4 ml-6">
+      <div className={`${searchOpen ? 'hidden md:flex' : 'flex'} items-center md:gap-4 md:ml-6`}>
+        <button
+          ref={searchIcon}
+          type="button"
+          onClick={openSearch}
+          aria-label={SEARCH_WORDS.open}
+          title={SEARCH_WORDS.open}
+          className={`md:hidden text-chino-text ${PHONE_LOOK.touch}`}
+        >
+          <Search className="w-5 h-5" aria-hidden="true" />
+        </button>
         <NoticesBell />
         <div
           ref={accountRef}
           // Not positioned: the menu is placed on the bar, under its foot,
-          // its right edge on the avatar's (the bar's padding, px-4).
+          // its right edge on the avatar's: the bar's padding, and on a
+          // phone the 10 px between the avatar and the edge of its 48.
           className="flex"
           onBlur={(e) => {
             // The focus went elsewhere on the page, by a key.
@@ -379,20 +423,23 @@ export function Header({ onSettings }: HeaderProps = {}) {
               setAccountAt(step.focus);
               setAccountOpen(true);
             }}
-            className="hover:ring-2 hover:ring-chino-accent/40 transition-shadow"
+            className={`group ${PHONE_LOOK.touch} md:min-w-0 md:min-h-0`}
             {...avatarButton(who.name, accountOpen)}
           >
             {/* The button says whose it is and what it opens; the square
                 inside, named by the account, is left unread, and its own
                 tooltip gives way to the button's. */}
-            <span aria-hidden="true" className="pointer-events-none block">
-              <Avatar size={36} />
+            <span aria-hidden="true" className="pointer-events-none block group-hover:ring-2 group-hover:ring-chino-accent/40 transition-shadow">
+              {/* 28 px on a phone, in its 48 px to touch; 36 px on a
+                  computer. */}
+              <Avatar size={AVATAR_SIZE.phone} className="md:hidden" />
+              <Avatar size={AVATAR_SIZE.computer} className="hidden md:flex" />
             </span>
           </button>
           {accountOpen && (
             // The sheet: who is signed in at its top, outside the menu's
             // items, and the menu, which a screen reader is told is theirs.
-            <div className={`absolute right-4 top-full mt-1 ${USER_MENU_LOOK.sheet}`}>
+            <div className={`absolute right-3.5 md:right-4 top-full mt-1 ${USER_MENU_LOOK.sheet}`}>
               <div id="user-menu-who" className={USER_MENU_LOOK.who}>
                 <div className={USER_MENU_LOOK.name}>{who.name}</div>
                 {who.email ? <div className={USER_MENU_LOOK.email}>{who.email}</div> : null}

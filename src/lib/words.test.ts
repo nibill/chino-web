@@ -9,6 +9,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import * as chromeWords from './chromeWords.ts';
 import { USER_MENU_WORDS } from './userMenu.ts';
+import { PHONE_TABS } from './phoneFrame.ts';
+import { RAIL_VIEWS } from './rail.ts';
 
 const SRC = join(import.meta.dirname, '..');
 
@@ -56,11 +58,9 @@ test('"shows", as the grid says: the nav\'s tab, the search box, its suggestions
   const grid = read('sections', 'SeriesSection.tsx');
   assert.match(grid, />Shows</);
   assert.match(grid, /endOfList\(items\.length, 'shows'\)/);
-  // The phone's bottom bar's tab, and the rail's (lib/rail.ts, 2.C2).
-  const tabs = read('chino', 'ChinoMobileNav.tsx');
-  assert.match(tabs, /\{ id: 'series', label: 'Shows', icon: Tv \}/);
-  assert.doesNotMatch(tabs, /label: 'Series'/);
-  assert.match(readFileSync(join(SRC, 'lib', 'rail.ts'), 'utf8'), /\{ id: 'series', name: 'shows' \}/);
+  // The rail's and the phone's tabs (lib/rail.ts, 2.C2; lib/phoneFrame.ts, 2.C3).
+  assert.deepEqual(RAIL_VIEWS.find((v) => v.id === 'series'), { id: 'series', name: 'shows' });
+  assert.deepEqual(PHONE_TABS.find((t) => t.id === 'series'), { id: 'series', name: 'shows' });
   // The search box and the kind under each suggestion.
   const header = read('Header.tsx');
   assert.match(header, /placeholder="Search movies, shows…"/);

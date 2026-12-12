@@ -4,9 +4,9 @@ import { ChinoApp } from '../chino/ChinoApp';
 import { AddonContent } from './AddonContent';
 import { AddonBlocks, AddonFailed } from './AddonParts';
 import { readContributionsAgain, useContributions, useContributionsKnown } from '../../hooks/useContributions';
-import { backStep, barName, markedEntry, pageLookup, type AddonRoute, type PageEntry, type PageLookup } from '../../lib/addonPages';
+import { barName, pageLookup, type AddonRoute, type PageLookup } from '../../lib/addonPages';
+import { leavePage, markEntry } from '../leavePage';
 import { BLOCKS_AFTER_MS, blocksAfter } from '../../lib/contributionContent';
-import { BASE_NOSLASH, toApp } from '../../lib/basepath';
 
 // An addon's page at its own address (docs/chino, addons in the apps, 19.5.3
 // to 19.5.5): a page of the addon's own - rows of cards, or a list - or a
@@ -24,29 +24,10 @@ import { BASE_NOSLASH, toApp } from '../../lib/basepath';
 // app goes back one step, and the list is asked again, so the page leaves
 // the menu (19.12).
 
-/** The address the document was loaded at. */
-const LOADED_AT = window.location.pathname;
-
-/** What the page's entry says of the way it was reached (lib/addonPages.ts). */
-function pageEntry(): PageEntry {
-  return {
-    state: window.history.state,
-    referrer: document.referrer,
-    here: window.location.href,
-    base: BASE_NOSLASH,
-    loadedAt: LOADED_AT,
-    navigation: (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type ?? null,
-    entries: window.history.length,
-  };
-}
-
 /** One step back, where the entry before the page's is a page of the app;
  *  else home in place of the page's entry, so neither a page that is gone
- *  nor one opened from elsewhere is come back to. */
-function leave(): void {
-  if (backStep(pageEntry()) === 'back') window.history.back();
-  else window.location.replace(toApp('/'));
-}
+ *  nor one opened from elsewhere is come back to (leavePage.ts). */
+const leave = leavePage;
 
 function useLookup(route: AddonRoute): PageLookup {
   const { contributions } = useContributions();
@@ -58,8 +39,7 @@ function useLookup(route: AddonRoute): PageLookup {
  *  the first time it shows, before anything on it can leave. */
 export function AddonPageRoute({ route }: { route: AddonRoute }) {
   useLayoutEffect(() => {
-    const marked = markedEntry(pageEntry());
-    if (marked) window.history.replaceState(marked, '');
+    markEntry();
   }, []);
   return <ChinoApp page={{ bar: <AddonPageBar route={route} />, body: <AddonPageBody route={route} /> }} />;
 }

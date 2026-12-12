@@ -53,3 +53,40 @@ export const PHONE_LOOK = {
   tabCurrent: 'text-chino-accent before:absolute before:top-0 before:inset-x-0 before:h-0.5 before:bg-chino-accent',
   tabOther: 'text-chino-muted hover:text-chino-text',
 } as const;
+
+// ─── the search on a phone ───────────────────────────────────────────────────
+//
+// The search icon opens the field across the bar, with the focus in it - given
+// in the press itself, so a phone brings up its keyboard - and a back arrow;
+// the back arrow closes the search and gives the bar back, with the page as it
+// was (search, 9.4.1 item 1, 9.6.2): on another page the field closes and
+// empties, and the focus is back on the icon; on the search's own page
+// (/search?q=…) the search is the page, so the back arrow leaves it, one step
+// back where the app was before it, else home.
+
+/** Whether the field is open as the bar first shows: on the search's page,
+ *  with its words. */
+export function searchOpenAtStart(onSearchPage: boolean, words: string): boolean {
+  return onSearchPage && words.trim() !== '';
+}
+
+/** What a press does to the phone's search. */
+export interface SearchStep {
+  /** The field is open after it. */
+  open: boolean;
+  /** The words are emptied. */
+  empty: boolean;
+  /** The search's page is left, the way it was reached. */
+  leave: boolean;
+  /** Where the focus goes, in the press: the field, the search icon, or
+   *  nowhere (the page goes). */
+  focus: 'field' | 'icon' | null;
+}
+
+/** What the search icon or the back arrow does, on the search's page or on
+ *  another. */
+export function phoneSearchStep(press: 'icon' | 'back', onSearchPage: boolean): SearchStep {
+  if (press === 'icon') return { open: true, empty: false, leave: false, focus: 'field' };
+  if (onSearchPage) return { open: false, empty: false, leave: true, focus: null };
+  return { open: false, empty: true, leave: false, focus: 'icon' };
+}

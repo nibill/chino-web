@@ -1,5 +1,5 @@
 import { ArrowLeft, ChevronRight, Search, LogOut, Settings, User } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useAuth } from 'react-oidc-context';
 import { useStreamToken } from '../hooks/useStreamToken';
 import { forgetTabAccountData } from '../auth/tabAccount';
@@ -9,7 +9,7 @@ import { FadeImage } from './FadeImage';
 import { Avatar } from './Avatar';
 import { NoticesBell } from './NoticesBell';
 import { SLOT_ICONS } from './ExtensionSlot';
-import { toApp } from '../lib/basepath';
+import { stripBase, toApp } from '../lib/basepath';
 import { searchIsMissing, searchUrl } from '../lib/search';
 import { addonPagePath, menuItemName, pagesInMenu } from '../lib/addonPages';
 import { MENUS } from '../lib/actionMenu';
@@ -27,7 +27,9 @@ import {
   type MenuClose,
   type UserMenuItem,
 } from '../lib/userMenu';
-import { AVATAR_SIZE, PHONE_LOOK, PRODUCT_NAME, SEARCH_WORDS } from '../lib/phoneFrame';
+import { AVATAR_SIZE, PHONE_LOOK, PRODUCT_NAME, SEARCH_WORDS, phoneSearchStep, searchOpenAtStart } from '../lib/phoneFrame';
+import { leavePage, markEntry } from './leavePage';
+import { flushSync } from 'react-dom';
 
 // Per-suggestion shape from /api/v1/search?q=…. Picks the fields we
 // actually render so we don't carry the whole catalogue payload around.
@@ -57,22 +59,33 @@ export function Header({ onSettings, onHome }: HeaderProps = {}) {
   });
   const [open, setOpen] = useState(false);
   // On a phone the search is an icon in the bar, which opens the field
-  // across the whole bar, with a back arrow that gives the bar back
-  // (docs/chino, the frame, 2.4.1; search, 9.4.1; 2.C3). Open from the start
-  // where the address holds words, on the search's page. A computer always
-  // shows the field.
-  const [searchOpen, setSearchOpen] = useState(() => q.trim() !== '');
+  // across the whole bar, with a back arrow (docs/chino, the frame, 2.4.1;
+  // search, 9.4.1; 2.C3). What each press does is lib/phoneFrame.ts's
+  // phoneSearchStep. A computer always shows the field.
+  const onSearchPage = stripBase(window.location.pathname) === '/search';
+  const [searchOpen, setSearchOpen] = useState(() => searchOpenAtStart(onSearchPage, q));
   const searchInput = useRef<HTMLInputElement | null>(null);
   const searchIcon = useRef<HTMLButtonElement | null>(null);
-  const openSearch = () => {
-    setSearchOpen(true);
-    // In the same press, so a phone brings up its keyboard.
-    window.setTimeout(() => searchInput.current?.focus(), 0);
-  };
-  const closeSearch = () => {
-    setSearchOpen(false);
-    setOpen(false);
-    window.setTimeout(() => searchIcon.current?.focus(), 0);
+  // The search's page keeps how it was reached, so its back arrow leaves it
+  // the way it came.
+  useLayoutEffect(() => {
+    if (onSearchPage) markEntry();
+  }, [onSearchPage]);
+  const searchPress = (press: 'icon' | 'back') => {
+    const step = phoneSearchStep(press, onSearchPage);
+    if (step.leave) {
+      leavePage();
+      return;
+    }
+    // Drawn at once, so the focus is given in the press itself: a phone
+    // brings up its keyboard only then.
+    flushSync(() => {
+      setSearchOpen(step.open);
+      if (step.empty) setQ('');
+      if (!step.open) setOpen(false);
+    });
+    if (step.focus === 'field') searchInput.current?.focus();
+    else if (step.focus === 'icon') searchIcon.current?.focus();
   };
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [active, setActive] = useState<number>(-1);
@@ -339,7 +352,7 @@ export function Header({ onSettings, onHome }: HeaderProps = {}) {
           {PRODUCT_NAME}
         </button>
       ) : (
-        <button type="button" onClick={closeSearch} aria-label={SEARCH_WORDS.close} title={SEARCH_WORDS.close} className={`md:hidden shrink-0 text-chino-text ${PHONE_LOOK.touch}`}>
+        <button type="button" onClick={() => searchPress('back')} aria-label={SEARCH_WORDS.close} title={SEARCH_WORDS.close} className={`md:hidden shrink-0 text-chino-text ${PHONE_LOOK.touch}`}>
           <ArrowLeft className="w-5 h-5" aria-hidden="true" />
         </button>
       )}
@@ -392,7 +405,7 @@ export function Header({ onSettings, onHome }: HeaderProps = {}) {
         <button
           ref={searchIcon}
           type="button"
-          onClick={openSearch}
+          onClick={() => searchPress('icon')}
           aria-label={SEARCH_WORDS.open}
           title={SEARCH_WORDS.open}
           className={`md:hidden text-chino-text ${PHONE_LOOK.touch}`}

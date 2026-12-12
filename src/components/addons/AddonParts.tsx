@@ -6,6 +6,7 @@ import { PAGE_HEADING } from '../../lib/chromeWords';
 import { LOADING_NAME } from '../../lib/playerStatus';
 import { TRY_AGAIN } from '../../lib/loadFailure';
 import { MENUS, menuMove } from '../../lib/actionMenu';
+import { OWN_PLACES, cardFace, cardPlaces, type CardPlaces } from '../../lib/addonCards';
 import {
   COULDNT_LOAD_PAGE,
   NOTHING_HERE_YET,
@@ -161,8 +162,11 @@ export function AddonPicture({ src, title, className = '' }: { src: string; titl
  * has - with the badge on a line of its own. No status marks and no menu.
  * Named by its title; one that opens something is a button.
  */
-export function AddonCard({ card, onOpen }: { card: Card; onOpen?: OnOpen }) {
+export function AddonCard({ card, onOpen, places = OWN_PLACES }: { card: Card; onOpen?: OnOpen; places?: CardPlaces }) {
   const id = useId();
+  // Every card of a content is one size (19.C20): the line's place always,
+  // a badge's where one of them has a badge.
+  const face = cardFace(card, places);
   const described = [card.line ? `${id}-line` : '', card.badge ? `${id}-badge` : ''].filter(Boolean).join(' ') || undefined;
   const inner = (
     <>
@@ -171,16 +175,20 @@ export function AddonCard({ card, onOpen }: { card: Card; onOpen?: OnOpen }) {
       </span>
       <span className="block p-3">
         <span className="block font-mono text-chino-text font-medium truncate">{card.title}</span>
-        {card.line ? (
+        {face.line ? (
           <span id={`${id}-line`} className="block mt-1 text-sm text-chino-muted truncate">
-            {card.line}
+            {face.line}
           </span>
-        ) : null}
-        {card.badge ? (
-          <span className="flex mt-2 max-w-full">
-            <AddonBadge badge={card.badge} id={`${id}-badge`} />
+        ) : (
+          <span aria-hidden className="block mt-1 text-sm">
+            {'\u00a0'}
           </span>
-        ) : null}
+        )}
+        {face.badge === 'none' ? null : (
+          <span aria-hidden={card.badge ? undefined : true} className="flex mt-2 h-5 max-w-full">
+            {card.badge ? <AddonBadge badge={card.badge} id={`${id}-badge`} /> : null}
+          </span>
+        )}
       </span>
     </>
   );
@@ -219,12 +227,17 @@ export function AddonCardLine({
   onOpen,
   label,
   cardWidth,
+  places,
 }: {
   items: readonly Card[];
   onOpen?: OnOpen;
   label?: string;
   cardWidth?: number;
+  /** What every card of the content keeps a place for; the line's own
+   *  cards' where it is left out. */
+  places?: CardPlaces;
 }) {
+  const kept = places ?? cardPlaces([items]);
   const ref = useRef<HTMLUListElement>(null);
   const [left, setLeft] = useState(false);
   const [right, setRight] = useState(false);
@@ -291,7 +304,7 @@ export function AddonCardLine({
       >
         {items.map((card, i) => (
           <li key={i} className={ROW_CARD_WIDTH} style={cardWidth ? { width: `${cardWidth}px` } : undefined}>
-            <AddonCard card={card} onOpen={onOpen} />
+            <AddonCard card={card} onOpen={onOpen} places={kept} />
           </li>
         ))}
       </ul>

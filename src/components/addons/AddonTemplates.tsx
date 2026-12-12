@@ -2,6 +2,7 @@ import { useId, type ReactNode } from 'react';
 import { ROW_HEADING } from '../MediaRow';
 import { agoText, dayText, type Card, type CardRow, type Detail, type Fact, type ListItem } from '../../lib/contributionContent';
 import { rowKeys } from '../../lib/contributionActions';
+import { cardPlaces, type CardPlaces } from '../../lib/addonCards';
 import {
   AddonActionButton,
   AddonActionMenu,
@@ -85,7 +86,7 @@ export function FactsTemplate({ named, facts, level = 2, now = Date.now() }: { n
 }
 
 /** A titled row of cards: a page's row, a section of a page for one thing. */
-function TitledRow({ row, onOpen }: { row: CardRow; onOpen?: OnOpen }) {
+function TitledRow({ row, onOpen, places }: { row: CardRow; onOpen?: OnOpen; places: CardPlaces }) {
   const id = useId();
   return (
     <section aria-labelledby={row.title ? id : undefined} className="mb-8">
@@ -94,7 +95,7 @@ function TitledRow({ row, onOpen }: { row: CardRow; onOpen?: OnOpen }) {
           {row.title}
         </h2>
       ) : null}
-      <AddonCardLine items={row.items} onOpen={onOpen} label={row.title || undefined} />
+      <AddonCardLine items={row.items} onOpen={onOpen} label={row.title || undefined} places={places} />
     </section>
   );
 }
@@ -102,10 +103,12 @@ function TitledRow({ row, onOpen }: { row: CardRow; onOpen?: OnOpen }) {
 /** `rows`: several rows of cards, each with its title, up to six of up to
  *  20 cards each, each row scrolling sideways by itself. */
 export function RowsTemplate({ rows, onOpen }: { rows: readonly CardRow[]; onOpen?: OnOpen }) {
+  // The cards of every row are one size (19.C20).
+  const places = cardPlaces(rows.map((row) => row.items));
   return (
     <div>
       {rows.map((row, i) => (
-        <TitledRow key={i} row={row} onOpen={onOpen} />
+        <TitledRow key={i} row={row} onOpen={onOpen} places={places} />
       ))}
     </div>
   );
@@ -291,7 +294,7 @@ export function DetailTemplate({
       {detail.sections.length > 0 ? (
         <div className="mt-10">
           {detail.sections.map((row, i) => (
-            <TitledRow key={i} row={row} onOpen={onOpen} />
+            <TitledRow key={i} row={row} onOpen={onOpen} places={cardPlaces(detail.sections.map((section) => section.items))} />
           ))}
         </div>
       ) : null}

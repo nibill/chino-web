@@ -9,6 +9,8 @@ import {
   userMenuClosing,
   userMenuGroups,
   userMenuKey,
+  avatarButton,
+  userMenuName,
   whoIsSignedIn,
 } from './userMenu.ts';
 
@@ -111,4 +113,22 @@ test("2.C1: an addon's name wraps at the item's end, where the phone wraps it, n
   assert.ok(classes(USER_MENU_LOOK.pageTitle).includes('max-w-[62.5%]'));
   assert.ok(classes(USER_MENU_LOOK.pageAddon).includes('flex-1'));
   assert.ok(classes(USER_MENU_LOOK.item).includes('font-mono'));
+});
+
+test('2.C9: a screen reader hears the avatar as "Alex Urban, user menu", or "user menu" for an account without a name', () => {
+  assert.equal(userMenuName('Alex Urban'), 'Alex Urban, user menu');
+  assert.equal(userMenuName(whoIsSignedIn({ email: 'alex@example.org' }).name), 'alex@example.org, user menu');
+  assert.equal(userMenuName('  '), 'user menu');
+  assert.equal(userMenuName(''), 'user menu');
+});
+
+test('2.C9: the avatar is a button with that name and tooltip, that opens a menu and says whether it is open; no longer "Account"', () => {
+  assert.deepEqual(avatarButton('Alex Urban', false), {
+    'aria-label': 'Alex Urban, user menu',
+    title: 'Alex Urban, user menu',
+    'aria-haspopup': 'menu',
+    'aria-expanded': false,
+  });
+  assert.equal(avatarButton('Alex Urban', true)['aria-expanded'], true);
+  assert.notEqual(avatarButton('', false)['aria-label'], 'Account');
 });

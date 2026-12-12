@@ -23,6 +23,23 @@ export const USER_MENU_WORDS = {
   signOut: 'sign out',
 } as const;
 
+/** The avatar for a screen reader, and the menu it opens: whose it is and
+ *  what it opens, "Alex Urban, user menu" (2.8, change 2.C9), as the phone
+ *  app names it; "user menu" for an account without a name. Whether the
+ *  menu is open is the avatar's aria-expanded. */
+export function userMenuName(name: string): string {
+  const who = name.trim();
+  return who ? `${who}, user menu` : 'user menu';
+}
+
+/** What the avatar's button says to a screen reader and as its tooltip:
+ *  its name, that it opens a menu, and whether the menu is open (2.C9). The
+ *  menu has the same name. */
+export function avatarButton(name: string, open: boolean) {
+  const label = userMenuName(name);
+  return { 'aria-label': label, title: label, 'aria-haspopup': 'menu' as const, 'aria-expanded': open };
+}
+
 /** One of the menu's items: the app's own, or the addons' page at `page`, an
  *  index into the pages the menu shows. */
 export type UserMenuItem =

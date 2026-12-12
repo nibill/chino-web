@@ -16,11 +16,13 @@ import { MENUS } from '../lib/actionMenu';
 import {
   USER_MENU_LOOK,
   USER_MENU_WORDS,
+  avatarButton,
   avatarPress,
   pressWhileOpen,
   userMenuClosing,
   userMenuGroups,
   userMenuKey,
+  userMenuName,
   whoIsSignedIn,
   type MenuClose,
   type UserMenuItem,
@@ -74,6 +76,8 @@ export function Header({ onSettings }: HeaderProps = {}) {
   const pages = useMemo(() => pagesInMenu(contributions), [contributions]);
   const groups = useMemo(() => userMenuGroups(pages.length), [pages.length]);
   const who = whoIsSignedIn(auth.user?.profile);
+  // "Alex Urban, user menu": the avatar's name and its menu's (2.C9).
+  const menuName = userMenuName(who.name);
 
   // Closes the menu as lib/userMenu.ts says for what closed it: the focus
   // back on the avatar, the key or the press that closed it kept or not.
@@ -376,11 +380,14 @@ export function Header({ onSettings }: HeaderProps = {}) {
               setAccountOpen(true);
             }}
             className="hover:ring-2 hover:ring-chino-accent/40 transition-shadow"
-            title="Account"
-            aria-haspopup="menu"
-            aria-expanded={accountOpen}
+            {...avatarButton(who.name, accountOpen)}
           >
-            <Avatar size={36} />
+            {/* The button says whose it is and what it opens; the square
+                inside, named by the account, is left unread, and its own
+                tooltip gives way to the button's. */}
+            <span aria-hidden="true" className="pointer-events-none block">
+              <Avatar size={36} />
+            </span>
           </button>
           {accountOpen && (
             // The sheet: who is signed in at its top, outside the menu's
@@ -390,7 +397,7 @@ export function Header({ onSettings }: HeaderProps = {}) {
                 <div className={USER_MENU_LOOK.name}>{who.name}</div>
                 {who.email ? <div className={USER_MENU_LOOK.email}>{who.email}</div> : null}
               </div>
-              <div role="menu" aria-label="Account" aria-describedby="user-menu-who" onKeyDown={onAccountKey}>
+              <div role="menu" aria-label={menuName} aria-describedby="user-menu-who" onKeyDown={onAccountKey}>
                 {(() => {
                   let n = 0;
                   return groups.map((group, g) => (

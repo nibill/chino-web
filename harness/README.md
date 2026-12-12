@@ -28,6 +28,7 @@ catalog (`standin-catalog.mjs`, the reference demo's open titles):
 | `/i/demo-sintel` | a movie's page: "More like this", then the sections of the server's addons (19.5.2) |
 | `/i/demo-pioneer-one` | a series' page without "More like this": its episodes, then the sections, last on the page |
 | `/i/demo-coffee-run` | a title the catalog holds no TMDB id for: the sample's sections take one, and none shows |
+| `/movies`, `/shows`, `/watchlist`, `/zap` | a view at its own address, in the frame (2.C6); the stand-in catalog answers none of their lists |
 | `/settings` | settings, further down: the group **addons**, with the sample by its name and what it adds (19.10); `list=none`, none |
 | `/addon/sample/discover` | an addon's page with rows of cards, in the frame (19.5.3); the avatar's menu lists the pages (19.5.5) |
 | `/addon/sample/kept` | an addon's page with a list |

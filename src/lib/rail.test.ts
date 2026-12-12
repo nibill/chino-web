@@ -39,7 +39,7 @@ test('2.C2: the current view keeps its blue icon on the lighter square and gets 
 test('2.C2: the mark ">c", drawn with the chevron, leads home; its tooltip and name "chino, home"', () => {
   assert.equal(RAIL_WORDS.mark, 'chino, home');
   const source = rail();
-  assert.match(source, /onClick=\{\(\) => onSectionChange\('home'\)\}\s+title=\{RAIL_WORDS\.mark\}\s+aria-label=\{RAIL_WORDS\.mark\}/);
+  assert.match(source, /\{\.\.\.linkTo\('home'\)\}\s+title=\{RAIL_WORDS\.mark\}\s+aria-label=\{RAIL_WORDS\.mark\}/);
   assert.match(source, /<ChevronRight className=\{RAIL_LOOK\.chevron\}[^>]*\/>\s*<span className=\{RAIL_LOOK\.c\} aria-hidden="true">c<\/span>/);
   assert.doesNotMatch(source, /Chino — Home|alt="Chino"/);
   assert.ok(classes(RAIL_LOOK.chevron).includes('text-chino-accent'));

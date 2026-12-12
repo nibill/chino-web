@@ -10,6 +10,7 @@ import { InstallHint } from './components/InstallHint';
 import { UpdateAvailable } from './components/UpdateAvailable';
 import { AddonPageRoute } from './components/addons/AddonPage';
 import { addonPageRoute } from './lib/addonPages';
+import { viewOfPath } from './lib/viewAddress';
 
 // Tiny pathname-based router. A handful of top-level routes plus the SPA
 // root:
@@ -18,7 +19,7 @@ import { addonPageRoute } from './lib/addonPages';
 //   /i/:id         movie / show detail page
 //   /person/:id    person / filmography surface
 //   /search?q=…    search results
-//   /watchlist     the lists-aware watchlist surface (#110)
+//   /movies /shows /watchlist /zap /settings  a view, in the shell (2.C6)
 //   /addon/:addon/:key?…  an addon's page, or its page for one thing with the values that opened it, in the shell
 //   *              the ChinoApp shell (home / movies / shows / etc.)
 function pickRoute(path: string, search: string) {
@@ -38,12 +39,11 @@ function pickRoute(path: string, search: string) {
 
   if (path === '/me' || path === '/me/') return <ProfilePage />;
 
-  // Deep-link straight into the Watchlist section inside the shell so
-  // the sidebar / header stay present and a refresh / shared link lands
-  // on the lists view.
-  if (path === '/watchlist' || path === '/watchlist/') {
-    return <ChinoApp initialSection="watchlist" />;
-  }
+  // A view's own address (2.C6, lib/viewAddress.ts): movies, shows,
+  // watchlist, zap and settings inside the shell, so a reload, a link or
+  // back lands on the view; home is the root, below.
+  const view = viewOfPath(path);
+  if (view && view !== 'home') return <ChinoApp initialSection={view} />;
 
   // An addon's page, inside the shell (docs/chino, addons in the apps,
   // 19.5.3 to 19.5.5): its address names the page and the values that

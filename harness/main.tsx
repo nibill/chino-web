@@ -11,6 +11,7 @@ import { ChinoApp } from '../src/components/chino/ChinoApp';
 import { DetailPage } from '../src/components/DetailPage';
 import { AddonPageRoute } from '../src/components/addons/AddonPage';
 import { addonPageRoute } from '../src/lib/addonPages';
+import { viewOfPath } from '../src/lib/viewAddress';
 
 // The harness's page: one template at a time, in the place a slot will put
 // it, as the app draws it - read through the app's own hooks, from the list
@@ -200,10 +201,13 @@ function AppPage() {
       </div>
     );
   }
-  if (location.pathname === '/settings') {
+  // A view at its own address (2.C6): /movies, /shows, /watchlist, /zap,
+  // /settings. The harness's own page is at /.
+  const view = viewOfPath(location.pathname);
+  if (view && view !== 'home') {
     return (
       <div className="h-full">
-        <ChinoApp initialSection="settings" />
+        <ChinoApp initialSection={view} />
       </div>
     );
   }

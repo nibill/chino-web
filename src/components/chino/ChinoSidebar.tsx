@@ -1,6 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type MouseEvent as ReactMouseEvent } from 'react';
 import { Home, Film, Tv, Settings, Zap, Bookmark, ChevronRight, type LucideIcon } from 'lucide-react';
 import { RAIL_LOOK, RAIL_VIEWS, RAIL_WORDS, railLook } from '../../lib/rail';
+import { VIEW_PATHS, followsInApp, type View } from '../../lib/viewAddress';
+import { toApp } from '../../lib/basepath';
 
 /** Each view's icon. */
 const VIEW_ICONS: Record<(typeof RAIL_VIEWS)[number]['id'], LucideIcon> = {
@@ -33,7 +35,18 @@ export function ChinoSidebar({ activeSection, onSectionChange }: ChinoSidebarPro
   // height changes. Where the tabs fit there is nothing to scroll, and the
   // rail is as it was.
   const navRef = useRef<HTMLElement>(null);
-  const tabRefs = useRef(new Map<string, HTMLButtonElement>());
+  const tabRefs = useRef(new Map<string, HTMLAnchorElement>());
+  // Each item is a link to its view's address (2.C6): a plain press opens
+  // the view in place, as before; with a modifier, or the middle button,
+  // the browser opens the address as it would, in a new tab.
+  const linkTo = (view: View) => ({
+    href: toApp(VIEW_PATHS[view]),
+    onClick: (e: ReactMouseEvent<HTMLAnchorElement>) => {
+      if (!followsInApp(e)) return;
+      e.preventDefault();
+      onSectionChange(view);
+    },
+  });
   useEffect(() => {
     const nav = navRef.current;
     if (!nav) return;
@@ -61,16 +74,15 @@ export function ChinoSidebar({ activeSection, onSectionChange }: ChinoSidebarPro
       <div className="h-[var(--chino-header)] pt-[var(--chino-safe-top)] shrink-0 flex items-center justify-center border-b border-chino-border">
         {/* The mark ">c": the design system's chevron and the c of chino
             (2.C2). */}
-        <button
-          type="button"
-          onClick={() => onSectionChange('home')}
+        <a
+          {...linkTo('home')}
           title={RAIL_WORDS.mark}
           aria-label={RAIL_WORDS.mark}
           className={`${cellBase} gap-0.5 hover:opacity-90`}
         >
           <ChevronRight className={RAIL_LOOK.chevron} strokeWidth={3} aria-hidden="true" />
           <span className={RAIL_LOOK.c} aria-hidden="true">c</span>
-        </button>
+        </a>
       </div>
 
       <nav
@@ -82,34 +94,34 @@ export function ChinoSidebar({ activeSection, onSectionChange }: ChinoSidebarPro
           const Icon = VIEW_ICONS[item.id];
           const isActive = activeSection === item.id;
           return (
-            <button
+            <a
               key={item.id}
               ref={(el) => {
                 if (el) tabRefs.current.set(item.id, el);
                 else tabRefs.current.delete(item.id);
               }}
-              onClick={() => onSectionChange(item.id)}
+              {...linkTo(item.id)}
               aria-label={item.name}
               title={item.name}
               aria-current={isActive ? 'page' : undefined}
               className={`${cellBase} ${railLook(isActive)}`}
             >
               <Icon className="w-6 h-6" aria-hidden="true" />
-            </button>
+            </a>
           );
         })}
       </nav>
 
       <div className="shrink-0 p-4">
-        <button
-          onClick={() => onSectionChange('settings')}
+        <a
+          {...linkTo('settings')}
           aria-label={RAIL_WORDS.settings}
           title={RAIL_WORDS.settings}
           aria-current={activeSection === 'settings' ? 'page' : undefined}
           className={`${cellBase} ${railLook(activeSection === 'settings')}`}
         >
           <Settings className="w-6 h-6" aria-hidden="true" />
-        </button>
+        </a>
       </div>
     </aside>
   );

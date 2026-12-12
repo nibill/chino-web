@@ -10,7 +10,8 @@ import { SearchPage } from '../SearchPage';
 import { ZapSection } from '../sections/ZapSection';
 import { WatchlistSection } from '../sections/WatchlistSection';
 import { toApp, stripBase } from '../../lib/basepath';
-import { ADDON_PAGES, NO_VIEW, framePage } from '../../lib/addonPages';
+import { NO_VIEW, framePage } from '../../lib/addonPages';
+import { pathOfView } from '../../lib/viewAddress';
 import { AddonToaster } from '../addons/AddonActions';
 
 /** A page inside the frame that is none of the rail's views or the tabs: an
@@ -32,9 +33,8 @@ interface ChinoAppProps {
    */
   initialSearchQuery?: string;
   /**
-   * Deep-link entry point — /watchlist mounts the shell with this set to
-   * 'watchlist' so the lists view is the initial section. Defaults to
-   * 'home'.
+   * The view a view's address names (/movies, /watchlist, …, 2.C6), the
+   * initial section. Defaults to 'home'.
    */
   initialSection?: string;
   /** A page of an addon's, at its own address: shown in the frame until a
@@ -48,29 +48,17 @@ export function ChinoApp({ initialSearchQuery, initialSection, page }: ChinoAppP
   );
   const onPage = framePage(page, activeSection);
 
-  // Sidebar / mobile-nav navigations always leave the search view —
-  // and when they do we strip the /search?q=… off the address bar so a
-  // refresh lands on the section the user actually chose. pushState is
-  // enough; we don't need to re-render via popstate because the inner
-  // state has already advanced.
-  //
-  // The watchlist section also keeps the address bar honest: navigating
-  // to it pushes /watchlist (so a refresh / share lands back on it), and
-  // navigating away from it (when we're sitting on /watchlist) restores
-  // the SPA root.
+  // A view has an address of its own (2.C6, lib/viewAddress.ts): choosing
+  // it pushes that address, so a reload, a link or back lands on it, and
+  // leaves the search's (/search?q=…) or an addon's page's address behind.
+  // pushState is enough: the inner state has already advanced; a step back
+  // mounts the shell again on the address it goes to (App.tsx).
   const changeSection = (s: string) => {
     setActiveSection(s);
+    const to = pathOfView(s);
+    if (to === null) return;
     const path = stripBase(window.location.pathname);
-    if (s === 'watchlist' && path !== '/watchlist') {
-      window.history.pushState({}, '', toApp('/watchlist'));
-    } else if (s !== 'watchlist' && path === '/watchlist') {
-      window.history.pushState({}, '', toApp('/'));
-    } else if (s !== 'search' && path === '/search') {
-      window.history.pushState({}, '', toApp('/'));
-    } else if (path.startsWith(ADDON_PAGES)) {
-      // Leaving an addon's page for a view: its address goes with it.
-      window.history.pushState({}, '', toApp('/'));
-    }
+    if (path !== to || window.location.search) window.history.pushState({}, '', toApp(to));
   };
 
   const renderSection = () => {

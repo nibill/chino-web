@@ -96,3 +96,14 @@ export function feedbackFailure(error: unknown): string {
   const kind = caseOf(error, 'list');
   return `Couldn't file the report. ${failureReason(kind === 'signed-out' ? 'sign-in-refused' : kind) || failureReason('refused')}`;
 }
+
+/**
+ * Where a filed report's number links: the report's address in the server's
+ * tracker, or null where the server names none - it keeps its tracker's
+ * address to itself and answers with it empty or missing (16.C26) - so the
+ * number shows as plain text, never as a link to the page itself (#22).
+ */
+export function reportLink(url: string | null | undefined): string | null {
+  const at = typeof url === 'string' ? url.trim() : '';
+  return at || null;
+}

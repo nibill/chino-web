@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Camera, ExternalLink, Loader2, X } from 'lucide-react';
 import { captureScreenshot } from '../lib/screenshot';
 import { submitBugReport, type FeedbackResult } from '../lib/feedback';
-import { BUG_REPORT, feedbackFailure, feedbackFiled, reportDescription } from '../lib/feedbackStatus';
+import { BUG_REPORT, feedbackFailure, feedbackFiled, reportDescription, reportLink } from '../lib/feedbackStatus';
 import { baseContext } from '../lib/errorReporter';
 
 type Phase = 'capturing' | 'editing' | 'submitting' | 'done';
@@ -132,15 +132,21 @@ export function BugReportDialog({
             <p className="text-white font-medium">{BUG_REPORT.thanks}</p>
             <p className="text-chino-text">
               {feedbackFiled(!!result.duplicate)}{' '}
-              <a
-                href={result.url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 text-chino-accent hover:underline"
-              >
-                #{result.id}
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
+              {/* The number links to the report where the server names its
+                  address; where it names none, it is plain text (#22). */}
+              {reportLink(result.url) ? (
+                <a
+                  href={reportLink(result.url)!}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-chino-accent hover:underline"
+                >
+                  #{result.id}
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              ) : (
+                <span>#{result.id}</span>
+              )}
               .
             </p>
             <div className="flex justify-end">

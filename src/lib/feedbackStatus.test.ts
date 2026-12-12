@@ -11,7 +11,9 @@ import {
   feedbackFiled,
   reportBearer,
   reportDescription,
+  reportLink,
 } from './feedbackStatus.ts';
+import { readFileSync } from 'node:fs';
 import { tabAccount } from './tabAccount.ts';
 
 test('feedback is offered only when the server says true', () => {
@@ -112,3 +114,17 @@ test("a report goes with the browser's stored sign-in only where it is this tab'
   assert.throws(() => reportBearer(tokenFor('first', 2), tab.mayWrite), FeedbackAccountError);
 });
 
+
+test("#22: a filed report's number links to its address, and is plain text where the server names none", () => {
+  assert.equal(reportLink('https://tracker.example.org/issues/7'), 'https://tracker.example.org/issues/7');
+  // Empty, blank or missing: no link, so nothing opens the page itself.
+  assert.equal(reportLink(''), null);
+  assert.equal(reportLink('  '), null);
+  assert.equal(reportLink(undefined), null);
+  assert.equal(reportLink(null), null);
+  const dialog = readFileSync(new URL('../components/BugReportDialog.tsx', import.meta.url), 'utf8');
+  // The link only where there is an address; else the number alone.
+  assert.match(dialog, /\{reportLink\(result\.url\) \? \(\s*<a\s+href=\{reportLink\(result\.url\)!\}/);
+  assert.match(dialog, /: \(\s*<span>#\{result\.id\}<\/span>\s*\)\}/);
+  assert.doesNotMatch(dialog, /href=\{result\.url\}/);
+});

@@ -45,10 +45,9 @@ test('"account", not "profile": nothing a viewer reads says Profile', () => {
   assert.deepEqual(found, []);
 });
 
-test("the header's account menu says account and sign out", () => {
-  const header = shownTexts(readFileSync(join(SRC, 'components', 'Header.tsx'), 'utf8'));
-  assert.ok(header.includes('account'), 'account');
-  assert.ok(header.includes('sign out'), 'sign out');
+test("the header's account menu says account, settings and sign out", () => {
+  const header = readFileSync(join(SRC, 'components', 'Header.tsx'), 'utf8');
+  for (const word of ['account', 'settings', 'signOut']) assert.match(header, new RegExp(`\\{USER_MENU_WORDS\\.${word}\\}`), word);
 });
 
 test('"shows", as the grid says: the nav\'s tab, the search box, its suggestions and a show\'s page never say Series', () => {

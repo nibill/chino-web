@@ -1,0 +1,80 @@
+// The avatar's menu (docs/chino, the frame, figure 2.7 and section 2.4.1;
+// change 2.C1), drawn as the design system's user menu, as the phone app
+// draws it: who is signed in, the name and, quieter, the email address; then
+// account and settings; the pages of the server's addons in a group of their
+// own, four at the most (addons in the apps, 19.5.5); and sign out last, set
+// apart under a rule. Each group has a rule above it.
+//
+// Its keys are an action menu's (actionMenu.ts menuMove): the arrows go round,
+// Home and End to the first and the last item, Esc closes it back to the
+// avatar, Tab closes it and lets the focus go on.
+//
+// Pure: userMenu.test.ts runs it under node --test.
+
+import type { AvatarClaims } from './accountAvatar.ts';
+
+/** The menu's words (2.8): account · settings · sign out. */
+export const USER_MENU_WORDS = {
+  account: 'account',
+  settings: 'settings',
+  signOut: 'sign out',
+} as const;
+
+/** One of the menu's items: the app's own, or the addons' page at `page`, an
+ *  index into the pages the menu shows. */
+export type UserMenuItem =
+  | { kind: 'account' }
+  | { kind: 'settings' }
+  | { kind: 'page'; page: number }
+  | { kind: 'signOut' };
+
+/** The menu's items in their groups, in their order: account and settings;
+ *  the pages, where there are any; sign out. A group has a rule above it. */
+export function userMenuGroups(pages: number): UserMenuItem[][] {
+  const groups: UserMenuItem[][] = [[{ kind: 'account' }, { kind: 'settings' }]];
+  if (pages > 0) groups.push(Array.from({ length: pages }, (_, page) => ({ kind: 'page' as const, page })));
+  groups.push([{ kind: 'signOut' }]);
+  return groups;
+}
+
+/** Who is signed in, at the top of the menu: the account's name and its
+ *  email address - '' where there is none, or where the name is the address
+ *  already, so it isn't said twice. */
+export function whoIsSignedIn(claims: AvatarClaims | undefined): { name: string; email: string } {
+  const name = claims?.name || claims?.preferred_username || claims?.email || '';
+  const email = (claims?.email ?? '').trim();
+  return { name, email: email && email !== name ? email : '' };
+}
+
+/**
+ * Its sizes, as the phone app has them: at least as wide as figure 2.7 draws
+ * it (248 px, so more than the design system's 192 px), wider for longer
+ * words up to the design system's 20 rem, and a finger high (the design
+ * system's item on a touch screen, 48 px). In rem, so they grow with the
+ * text.
+ */
+export const USER_MENU_LOOK = {
+  /** The sheet: square, on the surface, its frame the heavier border; as
+   *  high as the room under the bar, and it scrolls where it is higher. */
+  sheet:
+    'min-w-[min(15.5rem,calc(100vw-1rem))] w-max max-w-[min(20rem,calc(100vw-1rem))] max-h-[calc(100dvh-var(--chino-header)-0.5rem)] overflow-y-auto bg-chino-surface border border-chino-border-2 shadow-2xl z-50',
+  /** Who is signed in. */
+  who: 'px-3 py-3',
+  name: 'text-sm font-semibold text-chino-fg break-words',
+  email: 'mt-0.5 text-xs text-chino-muted break-words',
+  /** A group, under its rule. */
+  group: 'border-t border-chino-border-2 py-1',
+  /** An item: its icon and its words in the mono face; the one under the
+   *  pointer on the lighter surface, and the one the keys moved to on it
+   *  with a blue bar on its left edge, as on the phone. Opened by a pointer,
+   *  the menu has its first item focused but marks none, as the phone's. */
+  item:
+    'relative w-full min-h-[3rem] px-3 py-1 flex items-center gap-3 text-left font-mono text-sm text-chino-text hover:bg-chino-surface-2 hover:text-chino-fg focus-visible:bg-chino-surface-2 focus-visible:text-chino-fg focus:outline-none focus-visible:before:absolute focus-visible:before:inset-y-0 focus-visible:before:left-0 focus-visible:before:w-0.5 focus-visible:before:bg-chino-accent',
+  icon: 'w-[1.125rem] h-[1.125rem] shrink-0 text-chino-muted',
+  /** A page's title, and the addon's name, quieter, at its end: both wrap
+   *  where the menu is too narrow, never cut off and never past the menu's
+   *  edge. The title keeps its width up to five eighths of the item, and the
+   *  name takes the rest, three eighths at the least, as on the phone. */
+  pageTitle: 'shrink-0 max-w-[62.5%] break-words',
+  pageAddon: 'ml-auto min-w-0 flex-1 text-right break-words text-chino-muted',
+} as const;

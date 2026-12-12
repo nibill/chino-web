@@ -1,4 +1,4 @@
-import { Search, LogOut, UserCircle } from 'lucide-react';
+import { Search, LogOut, Settings, User } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useAuth } from 'react-oidc-context';
 import { useStreamToken } from '../hooks/useStreamToken';
@@ -13,6 +13,7 @@ import { toApp } from '../lib/basepath';
 import { searchIsMissing, searchUrl } from '../lib/search';
 import { addonPagePath, menuItemName, pagesInMenu } from '../lib/addonPages';
 import { MENUS, menuMove } from '../lib/actionMenu';
+import { USER_MENU_LOOK, USER_MENU_WORDS, userMenuGroups, whoIsSignedIn, type UserMenuItem } from '../lib/userMenu';
 
 // Per-suggestion shape from /api/v1/search?q=…. Picks the fields we
 // actually render so we don't carry the whole catalogue payload around.
@@ -24,7 +25,15 @@ interface Suggestion {
   poster_url?: string;
 }
 
-export function Header() {
+/** What takes the focus when pressed: a press there keeps it. */
+const FOCUSABLE = 'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable="true"]';
+
+interface HeaderProps {
+  /** Opens settings, the view of the rail's gear, from the avatar's menu. */
+  onSettings?: () => void;
+}
+
+export function Header({ onSettings }: HeaderProps = {}) {
   const auth = useAuth();
   const streamToken = useStreamToken();
   // Initialise the search input from the URL on the /search page so a
@@ -37,17 +46,16 @@ export function Header() {
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [active, setActive] = useState<number>(-1);
   const wrapRef = useRef<HTMLDivElement | null>(null);
-  // The account menu under the avatar - "account" (docs/chino, words: not
-  // "profile") and "sign out", in the mono face of a menu's items; between
-  // them, in a group of their own, the pages of the server's addons, four at
-  // the most, while the server offers one (docs/chino, addons in the apps,
-  // 19.5.5): each with its icon of the portal's palette, its title and the
-  // addon's name, quieter, at its end. Separate state from the search
+  // The avatar's menu (docs/chino, the frame, figure 2.7; 2.C1,
+  // lib/userMenu.ts): who is signed in, account and settings, the pages of
+  // the server's addons in a group of their own (addons in the apps,
+  // 19.5.5), and sign out under a rule. Separate state from the search
   // suggestions popover so the two don't fight each other. The menu takes
   // its keys itself, as an addon's row menu does (lib/actionMenu.ts): the
   // arrows, Home and End move among its items, Escape closes it back to the
   // avatar, Tab or the focus going elsewhere closes it; its items are one
-  // stop of Tab.
+  // stop of Tab. A click outside it or on the avatar closes it too, and
+  // where that leaves the focus nowhere, it is back on the avatar.
   const [accountOpen, setAccountOpen] = useState(false);
   const [accountAt, setAccountAt] = useState(0);
   const accountRef = useRef<HTMLDivElement | null>(null);
@@ -56,12 +64,22 @@ export function Header() {
   const closeAccount = useCallback(() => setAccountOpen(false), []);
   const { contributions } = useContributions();
   const pages = useMemo(() => pagesInMenu(contributions), [contributions]);
+  const groups = useMemo(() => userMenuGroups(pages.length), [pages.length]);
+  const who = whoIsSignedIn(auth.user?.profile);
+  const wasOpen = useRef(false);
 
   useEffect(() => {
     if (!accountOpen) return;
     MENUS.opened(closeAccount);
     const onClick = (e: MouseEvent) => {
-      if (!accountRef.current?.contains(e.target as Node)) setAccountOpen(false);
+      if (accountRef.current?.contains(e.target as Node)) return;
+      // A press on nothing that takes the focus: the focus goes back to
+      // the avatar, not to the page.
+      if (!(e.target as Element).closest?.(FOCUSABLE)) {
+        e.preventDefault();
+        accountTrigger.current?.focus();
+      }
+      setAccountOpen(false);
     };
     window.addEventListener('mousedown', onClick);
     return () => {
@@ -75,8 +93,27 @@ export function Header() {
     if (accountOpen) accountItems.current[accountAt]?.focus();
   }, [accountOpen, accountAt]);
 
-  // account, the pages, sign out: the menu's items in their order.
-  const accountCount = 2 + pages.length;
+  // Closed by a click on the avatar, which a browser may leave unfocused:
+  // where the focus was in the menu, and is now nowhere, it goes back to
+  // the avatar.
+  useEffect(() => {
+    if (accountOpen) {
+      wasOpen.current = true;
+      return;
+    }
+    if (!wasOpen.current) return;
+    wasOpen.current = false;
+    // After the click's own move of the focus, which a press elsewhere
+    // makes once the menu has gone.
+    const t = window.setTimeout(() => {
+      const at = document.activeElement;
+      if (!at || at === document.body) accountTrigger.current?.focus();
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [accountOpen]);
+
+  // The menu's items in their order (lib/userMenu.ts).
+  const accountCount = groups.reduce((n, g) => n + g.length, 0);
   const onAccountKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     const move = menuMove(e.key, accountAt, accountCount);
     if (!move) return;
@@ -192,12 +229,74 @@ export function Header() {
     }
   };
 
+  const go = (path: string) => {
+    setAccountOpen(false);
+    window.location.assign(toApp(path));
+  };
+  const signOut = () => {
+    setAccountOpen(false);
+    forgetWatchlistChoice(auth.user?.access_token);
+    forgetContributions(auth.user?.access_token);
+    forgetTabAccountData();
+    void auth.signoutRedirect();
+  };
+  // The same view as the rail's gear, which stays at the rail's foot.
+  const openSettings = () => {
+    setAccountOpen(false);
+    onSettings?.();
+  };
+  const renderItem = (item: UserMenuItem, i: number) => {
+    switch (item.kind) {
+      case 'account':
+        return (
+          <button key="account" type="button" {...accountItem(i)} onClick={() => go('/me')} className={USER_MENU_LOOK.item}>
+            <User className={USER_MENU_LOOK.icon} aria-hidden />
+            {USER_MENU_WORDS.account}
+          </button>
+        );
+      case 'settings':
+        return (
+          <button key="settings" type="button" {...accountItem(i)} onClick={openSettings} className={USER_MENU_LOOK.item}>
+            <Settings className={USER_MENU_LOOK.icon} aria-hidden />
+            {USER_MENU_WORDS.settings}
+          </button>
+        );
+      case 'page': {
+        const c = pages[item.page];
+        const Icon = SLOT_ICONS[c.icon] ?? SLOT_ICONS.puzzle;
+        return (
+          <button
+            key={`${c.addon}/${c.key}`}
+            type="button"
+            {...accountItem(i)}
+            aria-label={menuItemName(c)}
+            onClick={() => go(addonPagePath(c.addon, c.key))}
+            className={USER_MENU_LOOK.item}
+          >
+            <Icon className={USER_MENU_LOOK.icon} aria-hidden />
+            {/* Its title, then the addon's name (19.13), as menuItemName
+                says them: the name quieter at the item's end; both wrap. */}
+            <span className={USER_MENU_LOOK.pageTitle}>{c.title}</span>
+            <span className={USER_MENU_LOOK.pageAddon}>{c.addonTitle}</span>
+          </button>
+        );
+      }
+      case 'signOut':
+        return (
+          <button key="signOut" type="button" {...accountItem(i)} onClick={signOut} className={USER_MENU_LOOK.item}>
+            <LogOut className={USER_MENU_LOOK.icon} aria-hidden />
+            {USER_MENU_WORDS.signOut}
+          </button>
+        );
+    }
+  };
+
   return (
     // 64 px under the status bar's inset (--chino-header, index.css): in an
     // iPhone's home screen app the page is drawn under the translucent
     // status bar, and the header's background reaches up behind it while
     // its search and buttons stay under it. Without an inset, 64 px.
-    <header className="h-[var(--chino-header)] pt-[var(--chino-safe-top)] bg-chino-bg border-b border-chino-border flex items-center justify-between px-4">
+    <header className="relative h-[var(--chino-header)] pt-[var(--chino-safe-top)] bg-chino-bg border-b border-chino-border flex items-center justify-between px-4">
       <div ref={wrapRef} className="flex-1 max-w-xl relative">
         <form onSubmit={submit}>
           <div className="relative">
@@ -246,7 +345,9 @@ export function Header() {
         <NoticesBell />
         <div
           ref={accountRef}
-          className="relative"
+          // Not positioned: the menu is placed on the bar, under its foot,
+          // its right edge on the avatar's (the bar's padding, px-4).
+          className="flex"
           onBlur={(e) => {
             // The focus went elsewhere on the page: a click there, or Tab.
             const to = e.relatedTarget as Node | null;
@@ -271,50 +372,20 @@ export function Header() {
               role="menu"
               aria-label="Account"
               onKeyDown={onAccountKey}
-              className="absolute right-0 top-full mt-1 min-w-[180px] w-max max-w-[calc(100vw-2rem)] bg-chino-surface border border-chino-border rounded-md shadow-2xl py-1 z-50"
+              className={`absolute right-4 top-full mt-1 ${USER_MENU_LOOK.sheet}`}
             >
-              <button
-                {...accountItem(0)}
-                onClick={() => { setAccountOpen(false); window.location.assign(toApp('/me')); }}
-                className="w-full text-left px-3 py-2 text-sm font-mono text-chino-text hover:bg-chino-surface-2 focus:bg-chino-surface-2 focus:outline-none flex items-center gap-2"
-              >
-                <UserCircle className="w-4 h-4" aria-hidden />
-                account
-              </button>
-              {pages.length > 0 ? (
-                <>
-                  <div role="separator" className="my-1 border-t border-chino-border" />
-                  {pages.map((c, i) => {
-                    const Icon = SLOT_ICONS[c.icon] ?? SLOT_ICONS.puzzle;
-                    return (
-                      <button
-                        key={`${c.addon}/${c.key}`}
-                        {...accountItem(1 + i)}
-                        aria-label={menuItemName(c)}
-                        onClick={() => { setAccountOpen(false); window.location.assign(toApp(addonPagePath(c.addon, c.key))); }}
-                        className="w-full text-left px-3 py-2 text-sm font-mono text-chino-text hover:bg-chino-surface-2 focus:bg-chino-surface-2 focus:outline-none flex items-center gap-2"
-                      >
-                        <Icon className="w-4 h-4 shrink-0" aria-hidden />
-                        <span className="shrink-0 max-w-[60%] truncate">{c.title}</span>
-                        {/* Its title, then the addon's name (19.13), as
-                            menuItemName says them: the name drawn quieter at
-                            the item's end, and cut first where the menu is
-                            too narrow. */}
-                        <span className="ml-auto pl-6 min-w-[3rem] truncate text-chino-muted">{c.addonTitle}</span>
-                      </button>
-                    );
-                  })}
-                  <div role="separator" className="my-1 border-t border-chino-border" />
-                </>
-              ) : null}
-              <button
-                {...accountItem(1 + pages.length)}
-                onClick={() => { setAccountOpen(false); forgetWatchlistChoice(auth.user?.access_token); forgetContributions(auth.user?.access_token); forgetTabAccountData(); void auth.signoutRedirect(); }}
-                className="w-full text-left px-3 py-2 text-sm font-mono text-chino-text hover:bg-chino-surface-2 focus:bg-chino-surface-2 focus:outline-none flex items-center gap-2"
-              >
-                <LogOut className="w-4 h-4" aria-hidden />
-                sign out
-              </button>
+              <div className={USER_MENU_LOOK.who}>
+                <div className={USER_MENU_LOOK.name}>{who.name}</div>
+                {who.email ? <div className={USER_MENU_LOOK.email}>{who.email}</div> : null}
+              </div>
+              {(() => {
+                let n = 0;
+                return groups.map((group, g) => (
+                  <div key={g} role="group" className={USER_MENU_LOOK.group}>
+                    {group.map((item) => renderItem(item, n++))}
+                  </div>
+                ));
+              })()}
             </div>
           )}
         </div>

@@ -1,5 +1,6 @@
 // Stands in for react-oidc-context, so the templates render without a sign-in
-// service: one account, signed in, whose token names the subject "harness",
+// service: one account, signed in, whose token names the subject "harness"
+// (Alex Urban, the specification's example person, at example.org),
 // and kept as the browser's sign-in for all its tabs, as oidc-client-ts keeps
 // it (src/auth/storedSignIn.ts). The hooks still run their real reads with it.
 //
@@ -13,7 +14,7 @@
 import { useSyncExternalStore, type ReactNode } from 'react';
 
 const payload = btoa(JSON.stringify({ sub: 'harness' })).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
-const signIn = (n: number) => ({ access_token: `harness.${payload}.${n ? `renewed-${n}` : 'unsigned'}`, profile: { sub: 'harness' } });
+const signIn = (n: number) => ({ access_token: `harness.${payload}.${n ? `renewed-${n}` : 'unsigned'}`, profile: { sub: 'harness', name: 'Alex Urban', email: 'alex@example.org' } });
 
 let user = signIn(0);
 let renewals = 0;

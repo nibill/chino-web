@@ -640,6 +640,13 @@ function StateBlock({ kind, title, children }: { kind: 'empty' | 'error'; title:
   );
 }
 
+/** The design system's empty state of the nothing-yet kind, its title alone:
+ *  where there is nothing to do about it, nothing stands under it
+ *  ("no notifications yet", docs/chino, notifications 15.C2). */
+export function NothingYet({ title }: { title: string }) {
+  return <StateBlock kind="empty" title={title} />;
+}
+
 /** A list with nothing in it, or a page all of whose rows are left out:
  *  "nothing here yet", and the addon's sentence where it declares one. */
 export function AddonEmpty({ sentence }: { sentence: string }) {

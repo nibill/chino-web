@@ -6,6 +6,7 @@ import { useContinueWatching, type ContinueWatchingEntry } from '../../hooks/use
 import { useZapAppStartWarm } from '../../hooks/useZapPrefetch';
 import { CouldntLoad } from '../CouldntLoad';
 import { couldntLoad } from '../../lib/loadFailure';
+import { HOME_ROWS } from '../../lib/chromeWords';
 
 // cwToCard maps a continue-watching / next-up row to the MediaCard
 // props shape MediaRow consumes. Both rails share the same mapping —
@@ -151,7 +152,7 @@ export function HomeSection({ onNavigate }: HomeSectionProps) {
           both rails — only the title + filter predicate differ. */}
       {cw && cw.some((it) => !it.up_next) ? (
         <MediaRow
-          title="Continue watching"
+          title={HOME_ROWS.continueWatching}
           noLoop
           items={cw.filter((it) => !it.up_next).map((it) => cwToCard(it, dismissCW))}
         />
@@ -159,7 +160,7 @@ export function HomeSection({ onNavigate }: HomeSectionProps) {
 
       {cw && cw.some((it) => it.up_next) ? (
         <MediaRow
-          title="Next Up"
+          title={HOME_ROWS.nextUp}
           noLoop
           items={cw.filter((it) => it.up_next).map((it) => cwToCard(it))}
         />
@@ -167,7 +168,7 @@ export function HomeSection({ onNavigate }: HomeSectionProps) {
 
       {recentMovies.length > 0 ? (
         <MediaRow
-          title="Recently added — Movies"
+          title={HOME_ROWS.recentMovies}
           onSeeAll={onNavigate ? () => onNavigate('movies') : undefined}
           items={recentMovies.map((it) => ({
             id: it.id,
@@ -184,7 +185,7 @@ export function HomeSection({ onNavigate }: HomeSectionProps) {
 
       {recentShows.length > 0 ? (
         <MediaRow
-          title="Recently added — Shows"
+          title={HOME_ROWS.recentShows}
           onSeeAll={onNavigate ? () => onNavigate('series') : undefined}
           items={recentShows.map((it) => ({
             id: it.id,
@@ -201,7 +202,7 @@ export function HomeSection({ onNavigate }: HomeSectionProps) {
 
       {topRatedMovies.length > 0 ? (
         <MediaRow
-          title="Top rated"
+          title={HOME_ROWS.topRated}
           onSeeAll={onNavigate ? () => onNavigate('movies') : undefined}
           items={topRatedMovies.map((it) => ({
             id: it.id,

@@ -7,8 +7,9 @@ import { PART_HEADING, SEE_ALL, SEE_ALL_LOOK } from '../lib/chromeWords';
  *  screen: an addon's rows hold their cards at it too. */
 export const ROW_CARD_WIDTH = 'shrink-0 w-32 sm:w-40 md:w-44 lg:w-48 xl:w-52';
 
-/** A row's title. */
-export const ROW_HEADING = 'text-2xl font-semibold text-white';
+/** A row's title: in the mono face, as its words are written - home's
+ *  lowercase (docs/chino, home 4.9). */
+export const ROW_HEADING = 'font-mono text-2xl font-semibold text-white';
 
 interface Media {
   id: string;
@@ -36,7 +37,8 @@ interface Media {
 interface MediaRowProps {
   title: string;
   items: Media[];
-  /** Called on "see all". Omit to hide the button. */
+  /** Called on "see all", the row's last card and its only one (docs/chino,
+   *  home 4.C15; watchlist 8.C3). Omit to end the row without it. */
   onSeeAll?: () => void;
   /**
    * Makes the row title itself a click target (the Watchlist hub's
@@ -55,8 +57,8 @@ interface MediaRowProps {
   /** A part of a list split by kind, under the list's own heading: its
    *  name smaller, in the mono face (docs/chino, watchlist 8.8.1). */
   part?: boolean;
-  /** What "see all" says to a screen reader, at the row's name and as its
-   *  last card; "see all" and the row's name where it is left out. */
+  /** What "see all" says to a screen reader, as the row's last card;
+   *  "see all" and the row's name where it is left out. */
   seeAllLabel?: string;
 }
 
@@ -238,16 +240,6 @@ export function MediaRow({ title, items, onSeeAll, onTitleClick, noLoop = false,
         ) : (
           <h2 className={ROW_HEADING}>{title}</h2>
         )}
-        {onSeeAll ? (
-          <button
-            onClick={onSeeAll}
-            aria-label={seeAllLabel}
-            className="flex items-center gap-1 text-chino-accent hover:text-chino-accent/80 transition-colors"
-          >
-            <span className={SEE_ALL_LOOK}>{SEE_ALL}</span>
-            <ChevronRight aria-hidden className="w-4 h-4" />
-          </button>
-        ) : null}
       </div>
 
       <div className="relative">

@@ -6,9 +6,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   NOTICES_PATH,
+  NOTIFICATION_WORDS,
   ageText,
   badgeText,
   bellLabel,
+  deleteLabel,
   fromText,
   loadNotices,
   markAllRead,
@@ -223,8 +225,8 @@ test('the bell says how many are unread', () => {
   assert.equal(badgeText(1), '1');
   assert.equal(badgeText(99), '99');
   assert.equal(badgeText(100), '99+');
-  assert.equal(bellLabel(0), 'Notices');
-  assert.equal(bellLabel(3), 'Notices, 3 unread');
+  assert.equal(bellLabel(0), 'notifications');
+  assert.equal(bellLabel(3), 'notifications, 3 unread');
 });
 
 test('a notice says whom it is from and when', () => {
@@ -237,10 +239,14 @@ test('a notice says whom it is from and when', () => {
   assert.equal(ageText('2026-10-05T07:55:00Z', now), '5m');
   assert.equal(ageText('2026-10-05T05:00:00Z', now), '3h');
   assert.equal(ageText('2026-10-03T08:00:00Z', now), '2d');
-  // From a week on, its day in the browser's time zone, whichever that is.
-  const localNoon = (month: number, day: number) => new Date(2026, month - 1, day, 12).toISOString();
-  assert.equal(ageText(localNoon(9, 12), now), 'Sep 12');
-  assert.equal(ageText(localNoon(7, 28), now), 'Jul 28');
+  // From a week on, its day in the browser's time zone, whichever that is:
+  // the day, then the month (15.6.1, 15.9).
+  const localNoon = (month: number, day: number, year = 2026) => new Date(year, month - 1, day, 12).toISOString();
+  assert.equal(ageText(localNoon(9, 12), now), '12 Sep');
+  assert.equal(ageText(localNoon(7, 28), now), '28 Jul');
+  // With its year where it came in another year.
+  assert.equal(ageText(localNoon(9, 12, 2025), now), '12 Sep 2025');
+  assert.equal(ageText(localNoon(12, 30, 2025), Date.parse('2026-01-20T12:00:00Z')), '30 Dec 2025');
   assert.equal(ageText('not a time', now), '');
   assert.equal(ageText('', now), '');
 });
@@ -449,11 +455,11 @@ test("19.C13: a notice that names a page opens it in the app, at the address a c
 test('19.C13: its title still comes first, then the page it names, then its link', () => {
   // About a library title, naming the page too: the title's page.
   assert.deepEqual(noticeTarget(recordedNotice(IN_LIBRARY), page, answered()), { kind: 'item', path: '/i/demo-sintel' });
-  assert.equal(targetWords({ kind: 'item', path: '/i/demo-sintel' }), 'Open Title');
+  assert.equal(targetWords({ kind: 'item', path: '/i/demo-sintel' }), 'open title');
   // A link on this server, as before.
   assert.deepEqual(noticeTarget(recordedNotice(CONSOLE), page, answered()), { kind: 'link', href: 'https://media.example.org/portal/' });
   assert.deepEqual(openedAt({ kind: 'link', href: 'https://media.example.org/portal/' }), { href: 'https://media.example.org/portal/' });
-  assert.equal(targetWords({ kind: 'link', href: 'https://media.example.org/portal/' }), 'Open');
+  assert.equal(targetWords({ kind: 'link', href: 'https://media.example.org/portal/' }), 'open link');
   // Neither: it only marks it read.
   assert.equal(noticeTarget(recordedNotice(HELLO), page, answered()), null);
   assert.equal(openedAt(null), null);
@@ -650,4 +656,58 @@ test("#31: the bell's unread count is sized in rem and grows with the person's t
   for (const c of ['min-w-4', 'h-4', 'leading-4']) assert.ok(classes.includes(c), c);
   // Held in the bell's top right corner.
   for (const c of ['absolute', 'top-0.5', 'right-0.5']) assert.ok(classes.includes(c), c);
+});
+
+test('15.C1: the words of 15.9 - notifications, never notices; mark all read, open title, open link, unread, delete notification', () => {
+  assert.deepEqual(NOTIFICATION_WORDS, {
+    name: 'notifications',
+    markAllRead: 'mark all read',
+    unread: 'unread',
+    delete: 'delete',
+    noneYet: 'no notifications yet',
+  });
+  assert.equal(bellLabel(2), 'notifications, 2 unread');
+  assert.equal(deleteLabel('German subtitles for Sintel'), 'delete notification: German subtitles for Sintel');
+  assert.equal(targetWords({ kind: 'item', path: '/i/demo-sintel' }), 'open title');
+  assert.equal(targetWords({ kind: 'link', href: 'https://media.example.org/portal/' }), 'open link');
+  // What the bell's panel shows and names takes its words from there, and
+  // nothing in it says notice or capitalises them.
+  const bell = readFileSync(new URL('../components/NoticesBell.tsx', import.meta.url), 'utf8');
+  const code = bell.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/[^\n]*/g, '$1');
+  const shown = [
+    // An element's text: words, not the code between two generics.
+    ...[...code.matchAll(/>([^<>{}]+)</g)].map((m) => m[1].trim()).filter((t) => /[a-z]/i.test(t) && !/[();?=]/.test(t)),
+    ...[...code.matchAll(/\b(?:title|aria-label)=["']([^"']+)["']/g)].map((m) => m[1]),
+  ];
+  assert.deepEqual(shown, []);
+  // In no string or element's text either (the code's own names stay).
+  assert.doesNotMatch(code, /["'`>]\s*(Notices|Mark All Read|Unread: |Delete notice|No notices)/);
+  assert.match(code, /title=\{NOTIFICATION_WORDS\.name\}/);
+  assert.match(code, /aria-label=\{NOTIFICATION_WORDS\.name\}/);
+  assert.match(code, />\{NOTIFICATION_WORDS\.name\}<\/h2>/);
+  assert.match(code, /\{NOTIFICATION_WORDS\.markAllRead\}/);
+  assert.match(code, /aria-label=\{deleteLabel\(n\.title\)\}/);
+  // mark all read is the quiet button.
+  assert.match(code, /className=\{QUIET_BUTTON\}\s*>\s*<CheckCheck[^>]*\/>\s*\{NOTIFICATION_WORDS\.markAllRead\}/);
+});
+
+test("15.C2: none yet is the design system's empty state of the nothing-yet kind, \"no notifications yet\", with nothing under it", () => {
+  const bell = readFileSync(new URL('../components/NoticesBell.tsx', import.meta.url), 'utf8');
+  assert.match(bell, /list\.notices\.length === 0 \? \(\s*<NothingYet title=\{NOTIFICATION_WORDS\.noneYet\} \/>/);
+  // The empty state of the addons' pages, its title alone.
+  const parts = readFileSync(new URL('../components/addons/AddonParts.tsx', import.meta.url), 'utf8');
+  assert.match(parts, /export function NothingYet\(\{ title \}: \{ title: string \}\) \{\s*return <StateBlock kind="empty" title=\{title\} \/>;\s*\}/);
+});
+
+test("2.4.1: on a phone the bell is a 48 px button like the search and the avatar beside it, 36 px on a computer", () => {
+  const bell = readFileSync(new URL('../components/NoticesBell.tsx', import.meta.url), 'utf8');
+  const button = bell.match(/ref=\{bellRef\}[\s\S]*?className=\{`([^`]*)`\}/)?.[1] ?? '';
+  const classes = button.split(/\s+/);
+  // The bar's control: 48 px square at least on a phone (PHONE_LOOK.touch),
+  // its own 36 from md on.
+  assert.ok(classes.includes('${PHONE_LOOK.touch}'), button);
+  for (const c of ['md:min-w-0', 'md:min-h-0', 'p-2']) assert.ok(classes.includes(c), c);
+  // No hit area wider than what is drawn, and no margin of its own beside its neighbours.
+  assert.doesNotMatch(bell, /before:-inset/);
+  assert.match(bell, /<div ref=\{rootRef\} className="relative">/);
 });

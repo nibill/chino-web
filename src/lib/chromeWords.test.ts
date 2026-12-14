@@ -3,10 +3,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+  BROWSE_GRID,
+  BROWSE_HEADINGS,
   DETAILS_BODY,
   DETAILS_BODY_START,
   DETAILS_DISCLOSURE,
   detailsBody,
+  HOME_ROWS,
   KIND_BADGE,
   kindWord,
   PAGE_HEADING,
@@ -122,14 +125,72 @@ test("a title's kind in the grid's word - a show, a movie - in a badge: mono, lo
 test('"see all" is one word on every row, lowercase in the mono face - never "See All" beside "See all"', () => {
   assert.equal(SEE_ALL, 'see all');
   assert.ok(classes(SEE_ALL_LOOK).includes('font-mono'));
-  // The rails' header and end tile, and the Watchlist's empty shelf and its
-  // shelf split into movies and shows.
-  for (const [file, uses] of [['../components/MediaRow.tsx', 2], ['../components/sections/WatchlistSection.tsx', 2]] as const) {
+  for (const file of ['../components/MediaRow.tsx', '../components/sections/WatchlistSection.tsx']) {
     const source = readFileSync(new URL(file, import.meta.url), 'utf8');
     assert.doesNotMatch(source, />\s*See [Aa]ll\s*</, file);
     assert.doesNotMatch(source, /`See [Aa]ll/, file);
-    assert.equal(source.match(/\{SEE_ALL\}<\/span>/g)?.length, uses, file);
-    assert.equal(source.match(/className=\{(`\$\{)?SEE_ALL_LOOK/g)?.length, uses, file);
+  }
+});
+
+test("4.C15, 8.C3: see all is only the row's last card - nothing beside the row's name, on home and on the watchlist", () => {
+  const row = readFileSync(new URL('../components/MediaRow.tsx', import.meta.url), 'utf8');
+  // One see all in the row: the card at its end, as tall as a poster.
+  assert.equal(row.match(/\{SEE_ALL\}<\/span>/g)?.length, 1);
+  assert.equal(row.match(/onClick=\{onSeeAll\}/g)?.length, 1);
+  const card = row.slice(row.indexOf('{finite && onSeeAll && items.length > 0 ? ('));
+  assert.match(card, /^\{finite && onSeeAll && items\.length > 0 \? \(\s*<button[\s\S]*?aspect-\[2\/3\][\s\S]*?\{SEE_ALL\}<\/span>/);
+  // The row's head holds its name alone.
+  const head = row.slice(row.indexOf("<div className={part ? 'flex items-center justify-between"), row.indexOf('<div className="relative">'));
+  assert.ok(head.length > 0);
+  assert.doesNotMatch(head, /onSeeAll|SEE_ALL/);
+  // The watchlist's rows draw no see all of their own: their last card is
+  // the row's, and an empty row has none.
+  const watchlist = readFileSync(new URL('../components/sections/WatchlistSection.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(watchlist, /SEE_ALL/);
+});
+
+test("4.C10: home's rows by the names of 4.9, lowercase, in the mono face", () => {
+  assert.deepEqual(Object.values(HOME_ROWS), [
+    'continue watching',
+    'next up',
+    'recently added movies',
+    'recently added shows',
+    'top rated',
+  ]);
+  const home = readFileSync(new URL('../components/sections/HomeSection.tsx', import.meta.url), 'utf8');
+  // Each row takes its name from there, in that order, and no other.
+  const names = [...home.matchAll(/<MediaRow\s+title=\{HOME_ROWS\.(\w+)\}/g)].map((m) => m[1]);
+  assert.deepEqual(names, Object.keys(HOME_ROWS));
+  assert.doesNotMatch(home, /<MediaRow\s+title="/);
+  // A row's heading is in the mono face, written as its words are: never
+  // capitalised by CSS.
+  const media = readFileSync(new URL('../components/MediaRow.tsx', import.meta.url), 'utf8');
+  const look = media.match(/export const ROW_HEADING = '([^']*)'/)?.[1] ?? '';
+  assert.ok(classes(look).includes('font-mono'), look);
+  for (const c of classes(look)) assert.doesNotMatch(c, /^(uppercase|capitalize)$/, c);
+  assert.match(media, /<h2 className=\{ROW_HEADING\}>\{title\}<\/h2>/);
+});
+
+test("5.C6: movies and shows are headed \"movies\" and \"shows\", lowercase, a page's heading", () => {
+  assert.deepEqual(BROWSE_HEADINGS, { movie: 'movies', series: 'shows' });
+  assert.ok(classes(PAGE_HEADING).includes('font-mono'));
+  for (const [file, kind] of [['MoviesSection.tsx', 'movie'], ['SeriesSection.tsx', 'series']] as const) {
+    const source = readFileSync(new URL(`../components/sections/${file}`, import.meta.url), 'utf8');
+    assert.match(source, new RegExp(`<h1 className=\\{PAGE_HEADING\\}>\\{BROWSE_HEADINGS\\.${kind}\\}</h1>`), file);
+    assert.doesNotMatch(source, />(Movies|Shows)</, file);
+  }
+});
+
+test('5.C10: three posters to a line on a phone held upright, as many as fit at 190 px from 640 px', () => {
+  const look = classes(BROWSE_GRID);
+  assert.ok(look.includes('grid'));
+  assert.ok(look.includes('grid-cols-3'), BROWSE_GRID);
+  assert.ok(!look.includes('grid-cols-2'), BROWSE_GRID);
+  assert.ok(look.includes('sm:grid-cols-[repeat(auto-fill,minmax(190px,1fr))]'), BROWSE_GRID);
+  for (const file of ['MoviesSection.tsx', 'SeriesSection.tsx']) {
+    const source = readFileSync(new URL(`../components/sections/${file}`, import.meta.url), 'utf8');
+    assert.match(source, /<div className=\{BROWSE_GRID\}>/, file);
+    assert.doesNotMatch(source, /grid-cols-/, file);
   }
 });
 

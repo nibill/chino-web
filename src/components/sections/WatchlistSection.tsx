@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   Bookmark,
   Check,
-  ChevronRight,
   Loader2,
   Pencil,
   Plus,
@@ -16,7 +15,7 @@ import { MediaRow } from '../MediaRow';
 import { LoadingState } from '../LoadingState';
 import { CouldntLoad } from '../CouldntLoad';
 import { couldntLoad } from '../../lib/loadFailure';
-import { PAGE_HEADING, PART_HEADING, SEE_ALL, SEE_ALL_LOOK, WATCHLIST_WORDS } from '../../lib/chromeWords';
+import { PAGE_HEADING, PART_HEADING, WATCHLIST_WORDS } from '../../lib/chromeWords';
 import {
   useWatchlists,
   getWatchlist,
@@ -230,7 +229,9 @@ function WatchlistShelf({ list, onOpen }: ShelfProps) {
   }
 
   // Empty (or still-loading) shelf — header mirrors MediaRow's so the
-  // hub reads as one continuous stack of rails.
+  // hub reads as one continuous stack of rails. Its name opens the list;
+  // see all is only ever a row's last card (docs/chino, watchlist 8.C3),
+  // and an empty row has none.
   return (
     <div className="mb-8">
       <div className="flex items-center justify-between mb-4">
@@ -240,14 +241,6 @@ function WatchlistShelf({ list, onOpen }: ShelfProps) {
           className="text-2xl font-semibold text-white hover:text-chino-accent transition-colors text-left"
         >
           {title}
-        </button>
-        <button
-          onClick={onOpen}
-          aria-label={seeAllOf(list.name)}
-          className="flex items-center gap-1 text-chino-accent hover:text-chino-accent/80 transition-colors"
-        >
-          <span className={SEE_ALL_LOOK}>{SEE_ALL}</span>
-          <ChevronRight aria-hidden className="w-4 h-4" />
         </button>
       </div>
       {loading || itemsLoading ? (
@@ -290,14 +283,6 @@ function WatchlistKindShelf({ list, onOpen }: ShelfProps) {
           className="text-2xl font-semibold text-white hover:text-chino-accent transition-colors text-left"
         >
           {`${list.name} · ${list.itemCount}`}
-        </button>
-        <button
-          onClick={onOpen}
-          aria-label={seeAllOf(list.name)}
-          className="flex items-center gap-1 text-chino-accent hover:text-chino-accent/80 transition-colors"
-        >
-          <span className={SEE_ALL_LOOK}>{SEE_ALL}</span>
-          <ChevronRight aria-hidden className="w-4 h-4" />
         </button>
       </div>
       {empty ? (

@@ -63,12 +63,35 @@ export const KIND_BADGE =
   'px-1.5 py-0.5 border border-chino-border-2 bg-chino-surface-2 text-chino-muted font-mono text-xs tracking-wide whitespace-nowrap';
 
 /** A row's way to all of it - the Home rails', the Watchlist's shelves'
- *  "see all" beside the title and as the tile at the row's end: one word,
- *  chrome, lowercase in the mono face, never "See All" beside "See all". */
+ *  "see all", the tile at the row's end and nowhere else (docs/chino, home
+ *  4.C15; watchlist 8.C3): one word, chrome, lowercase in the mono face,
+ *  never "See all". */
 export const SEE_ALL = 'see all';
 
 /** Its words' look. */
 export const SEE_ALL_LOOK = 'font-mono text-sm';
+
+/** Home's rows, in their order (docs/chino, home 4.6.2, 4.9; 4.C10):
+ *  lowercase, in the mono face of a row's heading. */
+export const HOME_ROWS = {
+  continueWatching: 'continue watching',
+  nextUp: 'next up',
+  recentMovies: 'recently added movies',
+  recentShows: 'recently added shows',
+  topRated: 'top rated',
+} as const;
+
+/** The headings of movies and shows (docs/chino, browse 5.11; 5.C6): the
+ *  views' names, lowercase, as a page's heading. */
+export const BROWSE_HEADINGS = {
+  movie: 'movies',
+  series: 'shows',
+} as const;
+
+/** The grid of movies and shows: three posters to a line on a phone held
+ *  upright (docs/chino, browse 5.4.1; 5.C10), and from 640 px as many as
+ *  fit at 190 px. */
+export const BROWSE_GRID = 'grid grid-cols-3 sm:grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-4';
 
 /** A part of a list split by kind, "movies · 4", under the list's own
  *  heading (docs/chino, watchlist 8.8.1): mono, lowercase, quieter. */

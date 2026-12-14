@@ -56,7 +56,8 @@ test('"shows", as the grid says: the nav\'s tab, the search box, its suggestions
   const read = (...path: string[]) => readFileSync(join(SRC, 'components', ...path), 'utf8');
   // The grid: its heading and its end ("12 shows in all.").
   const grid = read('sections', 'SeriesSection.tsx');
-  assert.match(grid, />Shows</);
+  assert.match(grid, />\{BROWSE_HEADINGS\.series\}</);
+  assert.equal(chromeWords.BROWSE_HEADINGS.series, 'shows');
   assert.match(grid, /endOfList\(items\.length, 'shows'\)/);
   // The rail's and the phone's tabs (lib/rail.ts, 2.C2; lib/phoneFrame.ts, 2.C3).
   assert.deepEqual(RAIL_VIEWS.find((v) => v.id === 'series'), { id: 'series', name: 'shows' });

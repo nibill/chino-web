@@ -196,9 +196,30 @@ export function badgeText(unread: number): string {
   return unread > 99 ? '99+' : String(Math.floor(unread));
 }
 
+/** The notifications' words (docs/chino, notifications 15.9; 15.C1, 15.C2):
+ *  "notifications", never "notices", lowercase as the design system writes
+ *  them. */
+export const NOTIFICATION_WORDS = {
+  /** The bell's tooltip, the panel's heading and its name. */
+  name: 'notifications',
+  markAllRead: 'mark all read',
+  /** Before an unread one's title, for screen readers. */
+  unread: 'unread',
+  /** The delete button's tooltip. */
+  delete: 'delete',
+  /** None yet: the design system's empty state, of the nothing-yet kind. */
+  noneYet: 'no notifications yet',
+} as const;
+
 /** What the bell is called to a screen reader. */
 export function bellLabel(unread: number): string {
-  return unread > 0 ? `Notices, ${unread} unread` : 'Notices';
+  return unread > 0 ? `${NOTIFICATION_WORDS.name}, ${unread} unread` : NOTIFICATION_WORDS.name;
+}
+
+/** What the delete button is called to a screen reader: "delete
+ *  notification: German subtitles for Sintel". */
+export function deleteLabel(title: string): string {
+  return `delete notification: ${title}`;
 }
 
 /** Whom a notice is from: its addon's title, else its key. */
@@ -215,7 +236,8 @@ export const AGE_AS_DAY_FROM = 7 * DAY;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** When a notice came, short: now, 5m, 3h, 2d — and from a week on its day,
- *  in the browser's time zone: Sep 12. */
+ *  in the browser's time zone: 28 Oct, with its year where it came in
+ *  another year than now: 12 Sep 2025 (docs/chino, notifications 15.6.1). */
 export function ageText(createdAt: string, now: number): string {
   const t = Date.parse(createdAt);
   if (Number.isNaN(t)) return '';
@@ -225,7 +247,8 @@ export function ageText(createdAt: string, now: number): string {
   if (ago < DAY) return `${Math.floor(ago / HOUR)}h`;
   if (ago < AGE_AS_DAY_FROM) return `${Math.floor(ago / DAY)}d`;
   const d = new Date(t);
-  return `${MONTHS[d.getMonth()]} ${d.getDate()}`;
+  const day = `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  return d.getFullYear() === new Date(now).getFullYear() ? day : `${day} ${d.getFullYear()}`;
 }
 
 // ─── where a notice leads ────────────────────────────────────────────────────
@@ -323,11 +346,11 @@ export const OPEN_PAGE = 'open page';
 export function targetWords(t: NoticeTarget): string {
   switch (t.kind) {
     case 'item':
-      return 'Open Title';
+      return 'open title';
     case 'page':
       return OPEN_PAGE;
     case 'link':
-      return 'Open';
+      return 'open link';
   }
 }
 

@@ -3,10 +3,15 @@ import { Bell, CheckCheck, X } from 'lucide-react';
 import { useNotices } from '../hooks/useNotices';
 import { browserIsTabAccount, useContributions } from '../hooks/useContributions';
 import { toApp } from '../lib/basepath';
+import { PHONE_LOOK } from '../lib/phoneFrame';
+import { QUIET_BUTTON } from '../lib/chromeWords';
+import { NothingYet } from './addons/AddonParts';
 import {
+  NOTIFICATION_WORDS,
   ageText,
   badgeText,
   bellLabel,
+  deleteLabel,
   fromText,
   noticeTarget,
   openedAt,
@@ -24,7 +29,8 @@ import {
  * which holds a capped viewer to their cap; else the page of its addon's it
  * names, in the app, while the server offers it to the person (docs/chino,
  * addons in the apps, 19.5.6); else its link, while that stays on this
- * server. Mark All Read, and a delete on each.
+ * server. mark all read, and a delete on each. Its words are those of
+ * docs/chino, notifications 15.9.
  *
  * Where chino-api has no notices to show — no portal-api behind it, or one
  * that does not answer — there is no bell at all, not an error. The bell is
@@ -107,15 +113,15 @@ function BellAndList() {
   };
 
   return (
-    // On a phone the bell answers on 48 px (docs/chino, the frame, 2.4.1):
-    // its 36 and 6 px around it, kept clear of its neighbours.
-    <div ref={rootRef} className="relative mx-1.5 md:mx-0">
+    // On a phone the bell is a 48 px button, as the search and the avatar
+    // beside it are (docs/chino, the frame, 2.4.1); 36 px on a computer.
+    <div ref={rootRef} className="relative">
       <button
         ref={bellRef}
         type="button"
         onClick={toggle}
-        className="relative p-2 text-chino-text hover:bg-chino-surface rounded-lg transition-colors before:absolute before:-inset-1.5 md:before:hidden"
-        title="Notices"
+        className={`relative ${PHONE_LOOK.touch} md:min-w-0 md:min-h-0 p-2 text-chino-text hover:bg-chino-surface rounded-lg transition-colors`}
+        title={NOTIFICATION_WORDS.name}
         aria-label={bellLabel(unread)}
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -136,25 +142,25 @@ function BellAndList() {
         <div
           ref={panelRef}
           role="dialog"
-          aria-label="Notices"
+          aria-label={NOTIFICATION_WORDS.name}
           tabIndex={-1}
           className="fixed left-3 right-3 top-[var(--chino-header)] sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-1 sm:w-[360px] max-h-[70vh] flex flex-col bg-chino-surface border border-chino-border shadow-2xl z-50 focus:outline-none"
         >
           <div className="flex items-center justify-between gap-2 pl-3 pr-1.5 py-1.5 border-b border-chino-border">
-            <h2 className="text-sm font-medium text-white py-1">Notices</h2>
+            <h2 className="text-sm font-medium text-white py-1">{NOTIFICATION_WORDS.name}</h2>
             {unread > 0 ? (
               <button
                 type="button"
                 onClick={markAllRead}
-                className="inline-flex items-center gap-1.5 px-2 py-1 text-xs text-chino-text hover:text-white hover:bg-chino-surface-2"
+                className={QUIET_BUTTON}
               >
                 <CheckCheck className="w-4 h-4" aria-hidden="true" />
-                Mark All Read
+                {NOTIFICATION_WORDS.markAllRead}
               </button>
             ) : null}
           </div>
           {list.notices.length === 0 ? (
-            <p className="px-3 py-4 text-sm text-chino-muted">No notices yet.</p>
+            <NothingYet title={NOTIFICATION_WORDS.noneYet} />
           ) : (
             <ul className="overflow-y-auto">
               {list.notices.map((n) => (
@@ -200,7 +206,7 @@ function NoticeRow({
         </span>
         {/* Text, never markup: React puts what the addon wrote in as it is. */}
         <span className={`block mt-0.5 text-sm break-words ${unread ? 'font-semibold text-white' : 'text-chino-text'}`}>
-          {unread ? <span className="sr-only">Unread: </span> : null}
+          {unread ? <span className="sr-only">{`${NOTIFICATION_WORDS.unread} `}</span> : null}
           {n.title}
         </span>
         {n.body ? (
@@ -212,8 +218,8 @@ function NoticeRow({
         type="button"
         onClick={onDelete}
         className="shrink-0 m-1 p-1.5 text-chino-muted hover:text-white hover:bg-chino-surface-2"
-        title="Delete"
-        aria-label={`Delete notice: ${n.title}`}
+        title={NOTIFICATION_WORDS.delete}
+        aria-label={deleteLabel(n.title)}
       >
         <X className="w-4 h-4" aria-hidden="true" />
       </button>

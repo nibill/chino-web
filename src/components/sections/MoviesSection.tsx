@@ -5,7 +5,7 @@ import { LoadingState } from '../LoadingState';
 import { CouldntLoad } from '../CouldntLoad';
 import { couldntLoad } from '../../lib/loadFailure';
 import { endOfList } from '../../lib/paging';
-import { BROWSE_GRID, BROWSE_HEADINGS, PAGE_HEADING } from '../../lib/chromeWords';
+import { BROWSE_GRID, BROWSE_HEADING, BROWSE_HEADINGS } from '../../lib/chromeWords';
 import { usePagedItems } from '../../hooks/useItems';
 
 const PAGE_SIZE = 48;
@@ -37,7 +37,7 @@ export function MoviesSection() {
 
   return (
     <div>
-      <h1 className={PAGE_HEADING}>{BROWSE_HEADINGS.movie}</h1>
+      <h1 className={BROWSE_HEADING}>{BROWSE_HEADINGS.movie}</h1>
       <BrowseFilters value={filter} onChange={setFilter} />
       {items.length === 0 && loading ? (
         <LoadingState variant="full" />

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   BROWSE_GRID,
+  BROWSE_HEADING,
   BROWSE_HEADINGS,
   DETAILS_BODY,
   DETAILS_BODY_START,
@@ -171,12 +172,16 @@ test("4.C10: home's rows by the names of 4.9, lowercase, in the mono face", () =
   assert.match(media, /<h2 className=\{ROW_HEADING\}>\{title\}<\/h2>/);
 });
 
-test("5.C6: movies and shows are headed \"movies\" and \"shows\", lowercase, a page's heading", () => {
+test("5.C6: movies and shows are headed \"movies\" and \"shows\", lowercase; their heading's size and weight as before (2.C18 open)", () => {
   assert.deepEqual(BROWSE_HEADINGS, { movie: 'movies', series: 'shows' });
-  assert.ok(classes(PAGE_HEADING).includes('font-mono'));
+  // 36 px and bold in the mono face, as the phone app and the TV app have
+  // it, until 2.C18 decides every page heading's size and weight.
+  const look = classes(BROWSE_HEADING);
+  for (const c of ['font-mono', 'text-4xl', 'font-bold']) assert.ok(look.includes(c), c);
+  for (const c of look) assert.doesNotMatch(c, /^(uppercase|capitalize|font-semibold)$|^md:text-/, c);
   for (const [file, kind] of [['MoviesSection.tsx', 'movie'], ['SeriesSection.tsx', 'series']] as const) {
     const source = readFileSync(new URL(`../components/sections/${file}`, import.meta.url), 'utf8');
-    assert.match(source, new RegExp(`<h1 className=\\{PAGE_HEADING\\}>\\{BROWSE_HEADINGS\\.${kind}\\}</h1>`), file);
+    assert.match(source, new RegExp(`<h1 className=\\{BROWSE_HEADING\\}>\\{BROWSE_HEADINGS\\.${kind}\\}</h1>`), file);
     assert.doesNotMatch(source, />(Movies|Shows)</, file);
   }
 });

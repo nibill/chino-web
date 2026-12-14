@@ -88,6 +88,11 @@ export const BROWSE_HEADINGS = {
   series: 'shows',
 } as const;
 
+/** Their look: as before, 36 px and bold in the mono face, as the phone
+ *  app and the TV app have it; which size and weight every page heading
+ *  takes waits for docs/chino, the frame, 2.C18. */
+export const BROWSE_HEADING = 'font-mono text-4xl font-bold text-white mb-6';
+
 /** The grid of movies and shows: three posters to a line on a phone held
  *  upright (docs/chino, browse 5.4.1; 5.C10), and from 640 px as many as
  *  fit at 190 px. */

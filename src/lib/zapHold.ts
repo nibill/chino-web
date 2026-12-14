@@ -32,6 +32,9 @@ export interface ZapHold {
   /** The card stops being fed (its source changes, it left the screen):
    *  nothing waits, and a start under way no longer counts. */
   reset(): void;
+  /** The unmute chip pressed: the card plays with sound. A press lets the
+   *  browser play sound. */
+  unmute(): void;
 }
 
 export function zapHold(deps: ZapHoldDeps): ZapHold {
@@ -94,7 +97,40 @@ export function zapHold(deps: ZapHoldDeps): ZapHold {
       resume = null;
       current++;
     },
+    unmute() {
+      const v = deps.video();
+      if (!v) return;
+      v.muted = false;
+      if (v.paused && !held) play();
+    },
   };
+}
+
+/** Zap's sound, the session's (ZapSection), not a card's: muted or not, and
+ *  whether it is muted because the browser refused sound. */
+export interface ZapSound {
+  muted: boolean;
+  refused: boolean;
+}
+
+export const ZAP_SOUND_START: ZapSound = { muted: false, refused: false };
+
+/** The browser refused sound on a card: the session goes muted, and stays
+ *  so until the person unmutes. */
+export function soundWasRefused(): ZapSound {
+  return { muted: true, refused: true };
+}
+
+/** The person pressed unmute: sound on every card after it, no chip. */
+export function soundUnmuted(): ZapSound {
+  return { muted: false, refused: false };
+}
+
+/** The unmute chip: zap has no mute button, so while the session is muted
+ *  because sound was refused, the card on show offers the way back to
+ *  sound - every card, until the person unmutes. */
+export function unmuteChipShows(sound: ZapSound, active: boolean): boolean {
+  return active && sound.muted && sound.refused;
 }
 
 /** The autoplay rule's refusal; anything else leaves the card alone. */

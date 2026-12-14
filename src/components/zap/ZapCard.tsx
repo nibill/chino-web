@@ -16,7 +16,7 @@ import { ACTION_FOCUS, ICON_BUTTON, OFF_LOOK, actionLook, addToListName, watchli
 import { HLS_BASE_CONFIG, startOnFirstVariant } from '../../lib/hlsConfig';
 import { AMBIENT_COLUMNS, AMBIENT_ROWS, followClip } from '../../lib/zapAmbient';
 import { HOLDS_ITSELF, heldClock, pageHold, type HeldClock } from '../../lib/pageHold';
-import { zapHold } from '../../lib/zapHold';
+import { soundUnmuted, soundWasRefused, unmuteChipShows, zapHold, type ZapSound } from '../../lib/zapHold';
 import type { KatalogItem } from '../../hooks/useItems';
 
 interface ZapCardProps {
@@ -24,14 +24,15 @@ interface ZapCardProps {
   /** True when this card is the visible one. Drives playback. Prev/next
    *  cards are inactive and only render their backdrop. */
   active: boolean;
-  /** Session-wide mute state, owned by the parent. Single source of
-   *  truth across all cards so unmuting once doesn't have to be
+  /** Session-wide sound, owned by the parent (lib/zapHold.ts ZapSound):
+   *  muted or not, and whether because the browser refused sound. Single
+   *  source of truth across all cards so unmuting once doesn't have to be
    *  repeated on every swipe. */
-  muted: boolean;
-  /** Setter for the session mute state — wired to the autoplay-blocked
+  sound: ZapSound;
+  /** Setter for the session's sound — wired to the autoplay-blocked
    *  fallback and its "unmute" (the card has no mute button: Zap
    *  plays with sound, and the device's volume is the mute). */
-  setMuted: (m: boolean) => void;
+  setSound: (sound: ZapSound) => void;
   /** Fires once per item-becomes-active transition, deduped against
    *  the session-wide set the parent maintains. Used to log a
    *  zap_impression event without flicker-induced double-counting. */
@@ -77,8 +78,8 @@ function pickQuality(): 'low' | 'medium' {
 export function ZapCard({
   item,
   active,
-  muted,
-  setMuted,
+  sound,
+  setSound,
   onImpression,
   onDwellEnd,
   onComplete,
@@ -191,7 +192,7 @@ export function ZapCard({
   const onCompleteRef = useRef(onComplete);
   useEffect(() => { onCompleteRef.current = onComplete; }, [onComplete]);
 
-  const [unmuteBlocked, setUnmuteBlocked] = useState(false);
+  const muted = sound.muted;
   // True once the video has painted at least one frame for this src.
   // Until then we keep the video element invisible and let the
   // backdrop poster fill the screen — otherwise the user stares at a
@@ -237,15 +238,12 @@ export function ZapCard({
   // lib/zapHold.ts): paused, and played on from there when the screen
   // closes, with the sound as it was. Every start goes through it, so a
   // card still tuning as the screen opens waits for it to close.
-  const setMutedRef = useRef(setMuted);
-  setMutedRef.current = setMuted;
+  const setSoundRef = useRef(setSound);
+  setSoundRef.current = setSound;
   const holdRef = useRef(
     zapHold({
       video: () => videoRef.current,
-      soundRefused: () => {
-        setMutedRef.current(true);
-        setUnmuteBlocked(true);
-      },
+      soundRefused: () => setSoundRef.current(soundWasRefused()),
     }),
   );
   const dwellClockRef = useRef<HeldClock | null>(null);
@@ -456,7 +454,6 @@ export function ZapCard({
     const v = videoRef.current;
     if (!v) return;
     v.muted = muted;
-    if (!muted) setUnmuteBlocked(false);
   }, [muted]);
 
   // ---- onComplete (natural end of the source) ----
@@ -661,15 +658,18 @@ export function ZapCard({
         </div>
       </div>
 
-      {/* "unmute" — only when the browser blocked the autoplay-with-sound
-          and we had to mute: a browser's muting is not the device's
-          volume, so this is the one way back to sound. The player's chip:
-          on the solid surface, never a see-through one over the picture. */}
-      {active && unmuteBlocked ? (
+      {/* "unmute" — while the browser's refusal of sound keeps the session
+          muted, on the card on show, every card, until it is pressed: a
+          browser's muting is not the device's volume, so this is the one
+          way back to sound (lib/zapHold.ts unmuteChipShows). The player's
+          chip: on the solid surface, never a see-through one over the
+          picture. */}
+      {unmuteChipShows(sound, active) ? (
         <button
           onClick={(e) => {
             e.stopPropagation();
-            setMuted(false);
+            setSound(soundUnmuted());
+            holdRef.current.unmute();
           }}
           className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 ${UNMUTE_CHIP} ${UNMUTE_LOOK}`}
         >

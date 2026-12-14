@@ -15,6 +15,7 @@ import { CouldntLoad } from '../CouldntLoad';
 import { couldntLoad } from '../../lib/loadFailure';
 import type { KatalogItem } from '../../hooks/useItems';
 import type { ZapFeatures } from '../zap/ZapCard';
+import { ZAP_SOUND_START, type ZapSound } from '../../lib/zapHold';
 
 const PREWARM_DEBOUNCE_MS = 500;
 
@@ -163,7 +164,9 @@ export function ZapSection() {
   // the unmute banner on card #1. We default to unmuted (channel-zap
   // feel); ZapCard flips this to muted if the browser still rejects
   // play() despite the sidebar-click gesture.
-  const [mutedSession, setMutedSession] = useState(false);
+  // Muted because the browser refused sound, the card on show offers
+  // "unmute" until it is pressed (lib/zapHold.ts unmuteChipShows).
+  const [sound, setSound] = useState<ZapSound>(ZAP_SOUND_START);
 
   // ---- IntersectionObserver: figure out which card the user is on ----
   useEffect(() => {
@@ -308,8 +311,8 @@ export function ZapSection() {
               <ZapCard
                 item={item}
                 active={isActive}
-                muted={mutedSession}
-                setMuted={setMutedSession}
+                sound={sound}
+                setSound={setSound}
                 onImpression={handleImpression}
                 onDwellEnd={handleDwellEnd}
                 onComplete={handleComplete}

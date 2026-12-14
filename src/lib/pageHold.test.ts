@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { HELD_MEDIA_SELECTOR, HOLDS_ITSELF, heldClock, holdMedia, pageHoldStore, releaseMedia } from './pageHold.ts';
-import { zapHold } from './zapHold.ts';
+import { ZAP_SOUND_START, soundUnmuted, soundWasRefused, unmuteChipShows, zapHold, type ZapSound } from './zapHold.ts';
 
 /** A media element as the browser runs it, with its autoplay rule: `allow`
  *  says whether a play() now is let through. */
@@ -337,4 +337,78 @@ test('zap: a refusal that answers after the card left the screen does nothing', 
   await settle();
   assert.equal(video.muted, false);
   assert.deepEqual(shown, { muted: false, unmuteChip: false });
+});
+
+/** A zap session: the session's sound, five cards, the card on show. The
+ *  browser refuses sound until a press, when `refuses` is set. */
+function zapSession(refuses: boolean) {
+  let sound: ZapSound = ZAP_SOUND_START;
+  let pressed = false;
+  const cards = [0, 1, 2, 3, 4].map(() => {
+    const video = new Media();
+    video.allow = (m) => m.muted || !refuses || pressed;
+    const hold = zapHold({ video: () => video, soundRefused: () => (sound = soundWasRefused()) });
+    return { video, hold };
+  });
+  let active = -1;
+  const show = async (i: number) => {
+    if (active >= 0) {
+      cards[active].hold.reset();
+      cards[active].video.pause();
+    }
+    active = i;
+    // ZapCard: the session's sound on the video, then its start.
+    cards[i].video.muted = sound.muted;
+    cards[i].hold.start();
+    await settle();
+  };
+  const chips = () => cards.map((_, i) => unmuteChipShows(sound, i === active));
+  const press = async () => {
+    pressed = true;
+    sound = soundUnmuted();
+    cards[active].hold.unmute();
+    await settle();
+  };
+  return { cards, show, chips, press, sound: () => sound };
+}
+
+test('zap: refused sound - the card on show offers unmute, every card, until it is pressed', async () => {
+  const z = zapSession(true);
+  await z.show(0);
+  assert.deepEqual(z.chips(), [true, false, false, false, false]);
+  assert.equal(z.cards[0].video.paused, false);
+  for (const i of [1, 2]) {
+    await z.show(i);
+    assert.equal(z.cards[i].video.paused, false, `card ${i + 1} plays`);
+    assert.equal(z.cards[i].video.muted, true);
+    assert.deepEqual(z.chips(), [0, 1, 2, 3, 4].map((j) => j === i), `chip on card ${i + 1} only`);
+  }
+  await z.press(); // on card 3
+  assert.equal(z.cards[2].video.muted, false);
+  assert.equal(z.cards[2].video.paused, false);
+  assert.deepEqual(z.chips(), [false, false, false, false, false]);
+  await z.show(3);
+  assert.equal(z.cards[3].video.muted, false);
+  assert.equal(z.cards[3].video.paused, false);
+  assert.deepEqual(z.chips(), [false, false, false, false, false]);
+});
+
+test('zap: a session never refused shows no chip anywhere', async () => {
+  const z = zapSession(false);
+  for (const i of [0, 1, 2, 3, 4]) {
+    await z.show(i);
+    assert.equal(z.cards[i].video.muted, false);
+    assert.equal(z.cards[i].video.paused, false);
+    assert.ok(z.chips().every((c) => !c));
+  }
+  assert.deepEqual(z.sound(), ZAP_SOUND_START);
+});
+
+test('zap: unmute on a card the browser left paused plays it with sound', async () => {
+  const { video, hold } = zapCard();
+  video.muted = true;
+  hold.unmute();
+  await settle();
+  assert.equal(video.muted, false);
+  assert.equal(video.paused, false);
 });

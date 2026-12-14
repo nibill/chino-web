@@ -7,22 +7,25 @@ import { useZapAppStartWarm } from '../../hooks/useZapPrefetch';
 import { CouldntLoad } from '../CouldntLoad';
 import { couldntLoad } from '../../lib/loadFailure';
 import { HOME_ROWS } from '../../lib/chromeWords';
+import { continueLine, stillOf } from '../../lib/homeStills';
 
 // cwToCard maps a continue-watching / next-up row to the MediaCard
-// props shape MediaRow consumes. Both rails share the same mapping —
-// the only differences are the row title and which entries land in
-// each (split by `up_next`). For episodes, the card title flips to
-// the series so the user reads "How I Met Your Mother / S05E01 /
-// Definitions" instead of just the episode title. The progress bar
-// only renders when there's a saved position (`up_next` rows have 0).
+// props shape MediaRow consumes. Both rows show stills, 16:9 (docs/chino,
+// home 4.6.2; 4.C11): an episode's still or a title's backdrop
+// (lib/homeStills.ts). An episode's card is named after its show.
+// continue watching says the time left under the name, "S01E03 · 24 min
+// left"; next up the episode's code and name, "S01E02 · Gran Dillama". The
+// progress bar only renders when there's a saved position (`up_next` rows
+// have 0).
 function cwToCard(it: ContinueWatchingEntry, onRemove?: (id: string) => void) {
   const isEpisode = it.type === 'episode';
+  const picture = stillOf(it);
   return {
     id: it.id,
     title: isEpisode && it.series_title ? it.series_title : it.title,
-    image: it.poster_url || '',
-    year: it.year ? String(it.year) : undefined,
-    rating: it.rating ? it.rating.toFixed(1) : undefined,
+    image: picture.src,
+    still: picture.fit,
+    caption: it.up_next ? undefined : continueLine(it),
     type: (isEpisode
       ? 'series'
       : it.type === 'album' || it.type === 'track'
@@ -154,6 +157,7 @@ export function HomeSection({ onNavigate }: HomeSectionProps) {
         <MediaRow
           title={HOME_ROWS.continueWatching}
           noLoop
+          stills
           items={cw.filter((it) => !it.up_next).map((it) => cwToCard(it, dismissCW))}
         />
       ) : null}
@@ -162,6 +166,7 @@ export function HomeSection({ onNavigate }: HomeSectionProps) {
         <MediaRow
           title={HOME_ROWS.nextUp}
           noLoop
+          stills
           items={cw.filter((it) => it.up_next).map((it) => cwToCard(it))}
         />
       ) : null}

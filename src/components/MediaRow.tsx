@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { MediaCard } from './MediaCard';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { PART_HEADING, SEE_ALL, SEE_ALL_LOOK } from '../lib/chromeWords';
+import { STILL_CARD_WIDTH } from '../lib/homeStills';
 
 /** A card's place in a row, at the width the library's posters have on each
  *  screen: an addon's rows hold their cards at it too. */
@@ -32,6 +33,8 @@ interface Media {
   // Mark-as-watched toggle collapses the card out of the row.
   onRemoveFromContinueWatching?: () => void;
   dropWhenWatched?: boolean;
+  still?: 'cover' | 'contain';
+  caption?: string;
 }
 
 interface MediaRowProps {
@@ -60,6 +63,8 @@ interface MediaRowProps {
   /** What "see all" says to a screen reader, as the row's last card;
    *  "see all" and the row's name where it is left out. */
   seeAllLabel?: string;
+  /** A row of stills, 16:9, its cards wider (docs/chino, home 4.6.2). */
+  stills?: boolean;
 }
 
 /**
@@ -71,7 +76,8 @@ interface MediaRowProps {
  * Hover-only prev/next buttons step by roughly one viewport at a time;
  * the gradient masks at each edge hint that there's more off-screen.
  */
-export function MediaRow({ title, items, onSeeAll, onTitleClick, noLoop = false, part = false, seeAllLabel }: MediaRowProps) {
+export function MediaRow({ title, items, onSeeAll, onTitleClick, noLoop = false, part = false, seeAllLabel, stills = false }: MediaRowProps) {
+  const cardWidth = stills ? STILL_CARD_WIDTH : ROW_CARD_WIDTH;
   // Rows that expose an explicit overview link should never loop. The
   // "see all →" affordance is the escape hatch — wrapping around to
   // the first item would make the row look infinite (#150). Treat
@@ -312,7 +318,7 @@ export function MediaRow({ title, items, onSeeAll, onTitleClick, noLoop = false,
           {visible.map((item, i) => (
             <div
               key={`${item.id}-${i}`}
-              className={ROW_CARD_WIDTH}
+              className={cardWidth}
             >
               <MediaCard {...item} />
             </div>

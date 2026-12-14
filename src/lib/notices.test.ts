@@ -687,13 +687,16 @@ test('15.C1: the words of 15.9 - notifications, never notices; mark all read, op
   assert.match(code, />\{NOTIFICATION_WORDS\.name\}<\/h2>/);
   assert.match(code, /\{NOTIFICATION_WORDS\.markAllRead\}/);
   assert.match(code, /aria-label=\{deleteLabel\(n\.title\)\}/);
-  // mark all read is the quiet button.
-  assert.match(code, /className=\{QUIET_BUTTON\}\s*>\s*<CheckCheck[^>]*\/>\s*\{NOTIFICATION_WORDS\.markAllRead\}/);
+  // mark all read is the quiet button: in the panel, and at its large
+  // size in the screen's bar and head on a phone (figure 15.5).
+  assert.match(code, /className=\{className\}\s*>\s*<CheckCheck[^>]*\/>\s*\{NOTIFICATION_WORDS\.markAllRead\}/);
+  assert.match(code, /<MarkAllRead keepFocus=\{panelRef\} className=\{QUIET_BUTTON\} \/>/);
+  assert.match(code, /<MarkAllRead className=\{`ml-auto shrink-0 \$\{BUTTON_LG_MD\} \$\{BUTTON_LOOK\.quiet\}`\} \/>/);
 });
 
 test("15.C2: none yet is the design system's empty state of the nothing-yet kind, \"no notifications yet\", with nothing under it", () => {
   const bell = readFileSync(new URL('../components/NoticesBell.tsx', import.meta.url), 'utf8');
-  assert.match(bell, /list\.notices\.length === 0 \? \(\s*<NothingYet title=\{NOTIFICATION_WORDS\.noneYet\} \/>/);
+  assert.match(bell, /if \(list\.notices\.length === 0\) return <NothingYet title=\{NOTIFICATION_WORDS\.noneYet\} \/>;/);
   // The empty state of the addons' pages, its title alone.
   const parts = readFileSync(new URL('../components/addons/AddonParts.tsx', import.meta.url), 'utf8');
   assert.match(parts, /export function NothingYet\(\{ title \}: \{ title: string \}\) \{\s*return <StateBlock kind="empty" title=\{title\} \/>;\s*\}/);

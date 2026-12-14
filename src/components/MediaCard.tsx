@@ -42,6 +42,13 @@ interface MediaCardProps {
   // the person page's filmography sets it ("Director · Writer"). Cards
   // without it look as they always have.
   credit?: string;
+  // A still, 16:9, in place of the poster: home's continue watching and
+  // next up (docs/chino, home 4.6.2). 'contain' shows a poster whole in the
+  // frame where the title has no still (lib/homeStills.ts).
+  still?: 'cover' | 'contain';
+  // What the card says under its name in place of the year and the
+  // rating: continue watching's "S01E03 · 24 min left".
+  caption?: string;
 }
 
 /**
@@ -55,7 +62,7 @@ interface MediaCardProps {
  * and on Continue watching its removal. A button over a picture has the
  * picture's contrast, and a smaller one reads as another button.
  */
-export function MediaCard({ id, title, image, year, rating, type, episode, progress, watchedAt, onRemoveFromContinueWatching, dropWhenWatched, credit }: MediaCardProps) {
+export function MediaCard({ id, title, image, year, rating, type, episode, progress, watchedAt, onRemoveFromContinueWatching, dropWhenWatched, credit, still, caption }: MediaCardProps) {
   const watchlist = useWatchlist();
   const inWatchlist = id ? watchlist.has(id) : false;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -135,7 +142,7 @@ export function MediaCard({ id, title, image, year, rating, type, episode, progr
       className={`group/card relative rounded-lg bg-chino-surface cursor-pointer transition-transform hover:scale-[1.03] ${menuOpen ? 'z-50' : ''}`}
       onClick={openDetail}
     >
-      <div className="aspect-[2/3] relative overflow-hidden">
+      <div className={`${still ? 'aspect-video bg-chino-bg-2' : 'aspect-[2/3]'} relative overflow-hidden`}>
         {/* fallbackTitle routes a missing / 404 poster to the DS artwork
             placeholder (title initials, square corners) instead of a
             broken-image glyph or empty box. */}
@@ -143,7 +150,7 @@ export function MediaCard({ id, title, image, year, rating, type, episode, progr
           src={image}
           alt={title}
           fallbackTitle={title}
-          className="w-full h-full object-cover"
+          className={`w-full h-full ${still === 'contain' ? 'object-contain' : 'object-cover'}`}
           loading="lazy"
           decoding="async"
         />
@@ -168,7 +175,9 @@ export function MediaCard({ id, title, image, year, rating, type, episode, progr
         <div className="flex-1 min-w-0">
           <h3 className="text-chino-text font-medium truncate">{title}</h3>
 
-          {episode ? (
+          {caption !== undefined ? (
+            <div className="mt-1 text-sm text-chino-muted truncate">{caption}</div>
+          ) : episode ? (
             // Episode subtitle mirrors the movie year·rating row so the
             // card stays the same height as its siblings in the Continue
             // Watching strip. SxxExx (no space) matches the standard

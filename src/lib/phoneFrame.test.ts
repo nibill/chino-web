@@ -105,7 +105,7 @@ test('2.C5: settings on a phone - the back arrow and "settings" in place of the 
   assert.match(shell, /\{screenBar \? \(\s*<>[\s\S]*?<div className="hidden md:block">\s*<Header [\s\S]*?\/>\s*<\/div>\s*\{screenBar\}/);
   assert.match(shell, /if \(onSettings\) markEntry\(\);/);
   // The tabs stay.
-  assert.match(shell, /<ChinoMobileNav activeSection=\{activeSection\} onSectionChange=\{changeSection\} \/>/);
+  assert.match(shell, /<ChinoMobileNav activeSection=\{shownView\} onSectionChange=\{changeSection\} \/>/);
   assert.equal(SETTINGS_WORDS.heading, 'settings');
   // The page's own heading is the computer's.
   const page = read('../components/sections/SettingsPage.tsx');

@@ -15,7 +15,9 @@ class Media {
   muted = false;
   isConnected = true;
   currentTime = 0;
+  readyState = 4;
   plays = 0;
+  pauses = 0;
   allow: (m: Media) => boolean = () => true;
   play(): Promise<void> {
     this.plays++;
@@ -24,6 +26,7 @@ class Media {
     return Promise.resolve();
   }
   pause() {
+    this.pauses++;
     this.paused = true;
   }
   /** Time passing while it plays. */
@@ -229,4 +232,109 @@ test('15.C6: the hold tells its listeners once per change', () => {
   hold.set(true);
   assert.deepEqual(seen, [true, false]);
   assert.equal(hold.held, true);
+});
+
+/** A start the browser has not answered yet: play() as a browser runs it -
+ *  paused is false at once, and the promise settles later. */
+function pendingStarts(video: Media) {
+  const starts: { resolve: () => void; reject: (name: string) => void }[] = [];
+  video.play = function () {
+    this.plays++;
+    this.paused = false;
+    return new Promise<void>((resolve, reject) => {
+      starts.push({ resolve, reject: (name) => reject(new DOMException(name, name)) });
+    });
+  };
+  return starts;
+}
+
+test('15.C6: zap - a card still starting as the screen opens plays on from its zap point, not from 0:00', async () => {
+  const { video, hold } = zapCard();
+  const starts = pendingStarts(video);
+  video.readyState = 0; // no metadata yet: its position reads 0
+  hold.start();
+  hold.hold(); // the screen opens while the start is under way
+  assert.equal(video.paused, true);
+  starts[0].reject('AbortError'); // the hold's pause cuts it short
+  // Behind the screen the metadata arrive and the card seeks to its point.
+  video.readyState = 1;
+  video.currentTime = 20;
+  hold.release();
+  await settle();
+  assert.equal(video.currentTime, 20);
+  assert.equal(video.paused, false);
+  assert.equal(video.muted, false);
+});
+
+test("15.C6: the page's media without metadata is not sent back to 0:00 either", async () => {
+  const film = new Media();
+  pendingStarts(film);
+  film.readyState = 0;
+  void film.play();
+  const held = holdMedia([film]);
+  assert.equal(held[0].at, null);
+  film.readyState = 1;
+  film.currentTime = 12;
+  releaseMedia(held);
+  assert.equal(film.currentTime, 12);
+});
+
+test('zap: an older start cut short counts for nothing - the newer one plays, nothing muted or paused', async () => {
+  for (const muted of [true, false]) {
+    const { video, shown, hold } = zapCard();
+    video.muted = muted;
+    shown.muted = muted;
+    const starts = pendingStarts(video);
+    hold.start(); // A: the card's first source
+    hold.reset(); // its source changes (the point re-rolled on mount)
+    hold.start(); // B
+    starts[1].resolve();
+    starts[0].reject('AbortError'); // A's answer comes last
+    await settle();
+    assert.equal(video.paused, false, `muted ${muted}: B plays`);
+    assert.equal(video.pauses, 0);
+    assert.equal(video.muted, muted);
+    assert.deepEqual(shown, { muted, unmuteChip: false });
+  }
+});
+
+test('zap: a start cut short with sound on is no refusal - nothing is muted, no chip', async () => {
+  const { video, shown, hold } = zapCard();
+  const starts = pendingStarts(video);
+  hold.start();
+  starts[0].reject('AbortError');
+  await settle();
+  assert.equal(video.muted, false);
+  assert.deepEqual(shown, { muted: false, unmuteChip: false });
+  assert.equal(video.pauses, 0);
+});
+
+test('zap: refused with sound - muted, the chip, and it plays; refused muted - it stays paused, nothing thrown', async () => {
+  const loud = zapCard();
+  loud.video.allow = (m) => m.muted;
+  loud.hold.start();
+  await settle();
+  assert.equal(loud.video.paused, false);
+  assert.equal(loud.video.muted, true);
+  assert.deepEqual(loud.shown, { muted: true, unmuteChip: true });
+
+  const quiet = zapCard();
+  quiet.video.muted = true;
+  quiet.video.allow = () => false;
+  assert.doesNotThrow(() => quiet.hold.start());
+  await settle();
+  assert.equal(quiet.video.paused, true);
+  assert.equal(quiet.video.plays, 1);
+  assert.deepEqual(quiet.shown, { muted: false, unmuteChip: false });
+});
+
+test('zap: a refusal that answers after the card left the screen does nothing', async () => {
+  const { video, shown, hold } = zapCard();
+  const starts = pendingStarts(video);
+  hold.start();
+  hold.reset();
+  starts[0].reject('NotAllowedError');
+  await settle();
+  assert.equal(video.muted, false);
+  assert.deepEqual(shown, { muted: false, unmuteChip: false });
 });

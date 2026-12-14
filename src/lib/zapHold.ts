@@ -4,8 +4,12 @@
 // (a card still tuning) waits. When the screen closes the card plays on
 // from where it stopped, with the sound as it was; one that was not
 // playing stays as it was.
+//
+// Every start is its own: a newer start, or the card leaving the screen,
+// makes an older one's answer count for nothing. A start cut short (a new
+// load, a pause) is no refusal; only the browser's autoplay rule refuses.
 
-import type { HoldableMedia } from './pageHold.ts';
+import { positionOf, type HoldableMedia } from './pageHold.ts';
 
 export interface ZapVideo extends HoldableMedia {
   muted: boolean;
@@ -25,31 +29,32 @@ export interface ZapHold {
   start(): void;
   hold(): void;
   release(): void;
-  /** The card stops being fed (it left the screen): nothing waits. */
+  /** The card stops being fed (its source changes, it left the screen):
+   *  nothing waits, and a start under way no longer counts. */
   reset(): void;
 }
 
 export function zapHold(deps: ZapHoldDeps): ZapHold {
   let held = false;
   let resume: { at: number | null } | null = null;
+  // The start that counts; an older one's answer is let fall.
+  let current = 0;
 
   const play = () => {
     const v = deps.video();
     if (!v) return;
-    const onRefused = () => {
-      // A pause for the hold also ends a start under way: that is no refusal.
-      if (held) return;
+    const mine = ++current;
+    const counts = () => mine === current && !held;
+    tryPlay(v, (err) => {
+      if (!counts() || !isRefusal(err)) return;
       // Zap's rule for a start the browser refuses with sound: muted, with
-      // the way back to sound. Refused muted too, it stays paused.
-      if (!v.muted) {
-        v.muted = true;
-        deps.soundRefused();
-        tryPlay(v, () => v.pause());
-      } else {
-        v.pause();
-      }
-    };
-    tryPlay(v, onRefused);
+      // the way back to sound. Refused muted too, it stays as the browser
+      // left it, paused, and nothing is thrown.
+      if (v.muted) return;
+      v.muted = true;
+      deps.soundRefused();
+      tryPlay(v, () => undefined);
+    });
   };
 
   return {
@@ -68,7 +73,9 @@ export function zapHold(deps: ZapHoldDeps): ZapHold {
       held = true;
       const v = deps.video();
       if (v && !v.paused && !v.ended) {
-        resume = { at: v.currentTime };
+        // A start still under way has no position of its own yet: none is
+        // kept, and the card's seek on its metadata places it.
+        resume = { at: positionOf(v) };
         v.pause();
       }
     },
@@ -85,15 +92,21 @@ export function zapHold(deps: ZapHoldDeps): ZapHold {
     },
     reset() {
       resume = null;
+      current++;
     },
   };
 }
 
-function tryPlay(v: HoldableMedia, refused: () => void) {
+/** The autoplay rule's refusal; anything else leaves the card alone. */
+function isRefusal(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && (err as { name?: unknown }).name === 'NotAllowedError';
+}
+
+function tryPlay(v: HoldableMedia, failed: (err: unknown) => void) {
   try {
     const started = v.play();
-    if (started && typeof started.catch === 'function') started.catch(refused);
-  } catch {
-    refused();
+    if (started && typeof started.catch === 'function') started.catch(failed);
+  } catch (err) {
+    failed(err);
   }
 }

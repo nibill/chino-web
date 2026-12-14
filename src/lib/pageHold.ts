@@ -11,15 +11,34 @@ export interface HoldableMedia {
   readonly ended: boolean;
   /** False once it has left the page: it is not played again. */
   readonly isConnected?: boolean;
+  /** How much it knows: below HAVE_METADATA its position is not yet its
+   *  own (a start still under way reads 0). */
+  readonly readyState?: number;
   currentTime: number;
   pause(): void;
   play(): Promise<void> | void;
 }
 
-/** One element the hold paused, and where. */
+/** One element the hold paused, and where: null while it had no metadata,
+ *  so its own seek on the metadata holds. */
 export interface HeldMedia {
   media: HoldableMedia;
-  at: number;
+  at: number | null;
+}
+
+/** HTMLMediaElement.HAVE_METADATA. */
+export const HAVE_METADATA = 1;
+
+/** Where the element stands, once it knows; else null. */
+export function positionOf(m: HoldableMedia): number | null {
+  return (m.readyState ?? HAVE_METADATA) >= HAVE_METADATA ? m.currentTime : null;
+}
+
+/** A start cut short - a new load, a pause, the source taken away - is no
+ *  refusal: whatever cut it decides. Only the browser's autoplay rule
+ *  (NotAllowedError) refuses. */
+export function isInterruption(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && (err as { name?: unknown }).name === 'AbortError';
 }
 
 /** An element that holds itself, as zap's cards do (they keep their own
@@ -37,7 +56,7 @@ export function holdMedia(media: Iterable<HoldableMedia>): HeldMedia[] {
   const held: HeldMedia[] = [];
   for (const m of media) {
     if (m.paused || m.ended) continue;
-    held.push({ media: m, at: m.currentTime });
+    held.push({ media: m, at: positionOf(m) });
     m.pause();
   }
   return held;
@@ -55,9 +74,13 @@ export function releaseMedia(
   for (const { media, at } of held) {
     if (!media.paused || media.isConnected === false) continue;
     try {
-      if (Math.abs(media.currentTime - at) > 0.25) media.currentTime = at;
+      if (at !== null && Math.abs(media.currentTime - at) > 0.25) media.currentTime = at;
       const started = media.play();
-      if (started && typeof started.catch === 'function') started.catch(() => refused(media));
+      if (started && typeof started.catch === 'function') {
+        started.catch((err: unknown) => {
+          if (!isInterruption(err)) refused(media);
+        });
+      }
     } catch {
       refused(media);
     }

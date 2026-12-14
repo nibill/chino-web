@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { stripBase } from './lib/basepath';
+import { stripBase, toApp } from './lib/basepath';
+import { searchHasWords } from './lib/search';
 import { AuthGate } from './auth/AuthGate';
 import { ChinoApp } from './components/chino/ChinoApp';
 import { ExtraPlayerPage, PlayerPage } from './components/PlayerPage';
@@ -57,6 +58,12 @@ function pickRoute(path: string, search: string) {
     // looking at results. ChinoApp picks 'search' as the active
     // section when initialSearchQuery is non-undefined.
     const q = new URLSearchParams(search).get('q') ?? '';
+    // With nothing typed there is no search page (docs/chino, search 9.8;
+    // 9.C9): the app's first page, home, at its own address.
+    if (!searchHasWords(q)) {
+      window.history.replaceState(window.history.state, '', toApp('/'));
+      return <ChinoApp />;
+    }
     return <ChinoApp initialSearchQuery={q} />;
   }
 

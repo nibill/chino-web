@@ -15,7 +15,13 @@ import {
   kindWord,
   PAGE_HEADING,
   QUIET_BUTTON,
-  SECTION_HEADING,
+  CARD,
+  CARD_HEAD,
+  CARD_TITLE,
+  SELECT_LOOK,
+  SETTINGS_LABELS,
+  BUTTON_LG_MD,
+  DIALOG_WORDS,
   SEE_ALL,
   SEE_ALL_LOOK,
   SETTINGS_HINTS,
@@ -29,19 +35,18 @@ import {
 
 const classes = (look: string) => look.split(/\s+/);
 
-test("Settings' chrome in the mono face, lowercase: the heading, the sections' titles, reset to defaults, report a bug", () => {
+test("Settings' chrome in the mono face, lowercase: the heading, the groups' names, reset to defaults, report a bug", () => {
   assert.deepEqual(SETTINGS_WORDS, {
     heading: 'settings',
+    language: 'language',
     binge: 'binge watching',
-    audio: 'audio',
-    subtitles: 'subtitles',
     feedback: 'feedback',
     reportBug: 'report a bug',
     addons: 'addons',
     reset: 'reset to defaults',
   });
   for (const w of Object.values(SETTINGS_WORDS)) assert.equal(w, w.toLowerCase(), w);
-  for (const look of [PAGE_HEADING, SECTION_HEADING, QUIET_BUTTON]) assert.ok(classes(look).includes('font-mono'), look);
+  for (const look of [PAGE_HEADING, CARD_TITLE, QUIET_BUTTON]) assert.ok(classes(look).includes('font-mono'), look);
 });
 
 test("the auto-skip hint says what it skips in the player's word, the intro, and never series or session", () => {
@@ -75,10 +80,10 @@ test('the auto-play hint names the up next card as it reads, in sentence case, a
   for (const m of settings.matchAll(/(?:help|subtitle)="([^"]*)"/g)) assert.doesNotMatch(m[1], /\bclick/i, m[1]);
 });
 
-test("the Watchlist page's heading and new list in the mono face, lowercase", () => {
-  assert.equal(WATCHLIST_WORDS.heading, 'watchlist');
-  assert.equal(WATCHLIST_WORDS.newList, 'new list');
-  for (const w of Object.values(WATCHLIST_WORDS)) assert.equal(w, w.toLowerCase(), w);
+test("the Watchlist page's heading and create list in the mono face, lowercase; the dialog's field named Name", () => {
+  assert.deepEqual(WATCHLIST_WORDS, { heading: 'watchlist', createList: 'create list', name: 'Name', cancel: 'cancel' });
+  for (const w of [WATCHLIST_WORDS.heading, WATCHLIST_WORDS.createList, WATCHLIST_WORDS.cancel]) assert.equal(w, w.toLowerCase(), w);
+  assert.equal(DIALOG_WORDS.close, 'close');
 });
 
 test('the start button says "play" in the mono face, solid - never "click", on no see-through wash', () => {
@@ -200,7 +205,7 @@ test('5.C10: three posters to a line on a phone held upright, as many as fit at 
 });
 
 test('square, as every frame in the design system: no rounded corners on the chrome', () => {
-  for (const look of [PAGE_HEADING, SECTION_HEADING, QUIET_BUTTON, START_PLAYBACK_BUTTON]) {
+  for (const look of [PAGE_HEADING, CARD, CARD_HEAD, CARD_TITLE, QUIET_BUTTON, START_PLAYBACK_BUTTON, BUTTON_LG_MD, ...Object.values(SELECT_LOOK)]) {
     for (const c of classes(look)) assert.doesNotMatch(c, /^rounded/, c);
     // Tokens only: no see-through white washes.
     for (const c of classes(look)) assert.doesNotMatch(c, /white\/\d+/, c);
@@ -238,4 +243,79 @@ test('in a column aligned at the start, "details" opens from its left edge, in t
     const source = readFileSync(new URL(`../components/${file}`, import.meta.url), 'utf8');
     assert.doesNotMatch(source, /<FailureDetails [^>]*align="start"/, file);
   }
+});
+
+const source = (file: string) => readFileSync(new URL(`../components/${file}`, import.meta.url), 'utf8');
+
+test("8.C4: create list is the design system's standard button with a plus, at the end of the heading's line - no \"+ new list\" under the rows", () => {
+  const hub = source('sections/WatchlistSection.tsx');
+  // The heading and the button on one line, the button last.
+  assert.match(
+    hub,
+    /<div className="flex items-start justify-between gap-4">\s*<h1 className=\{PAGE_HEADING\}>\{WATCHLIST_WORDS\.heading\}<\/h1>\s*<button[^>]*?onClick=\{\(e\) => setCreating\(e\.currentTarget\)\}\s*className=\{`shrink-0 [^`]*\$\{BUTTON_LG_MD\} \$\{BUTTON_LOOK\.default\}`\}\s*>\s*<Plus [^>]*\/>\s*\{WATCHLIST_WORDS\.createList\}\s*<\/button>\s*<\/div>/,
+  );
+  // The dialog it opens, given the lists to check the name against.
+  assert.match(hub, /<CreateListDialog lists=\{lists\} create=\{create\} returnTo=\{creating\} onClose=\{\(\) => setCreating\(null\)\} \/>/);
+  assert.doesNotMatch(hub, /border-dashed|newList|placeholder="List name"/);
+  // Large on a phone (42 px), medium from a computer's width on (34 px),
+  // in the mono face.
+  const shape = classes(BUTTON_LG_MD);
+  for (const c of ['h-[2.625rem]', 'md:h-[2.125rem]', 'font-mono', 'border']) assert.ok(shape.includes(c), c);
+});
+
+test("8.7.1: the dialog of create list - Name, cancel the quiet button, create list the emphasized one, never dimmed; checked when pressed", () => {
+  const dialog = source('CreateListDialog.tsx');
+  assert.match(dialog, /<Dialog\s+title=\{WATCHLIST_WORDS\.createList\}/);
+  assert.match(dialog, /className=\{`\$\{BUTTON_LG_MD\} \$\{BUTTON_LOOK\.quiet\}`\}>\s*\{WATCHLIST_WORDS\.cancel\}/);
+  assert.match(dialog, /className=\{`\$\{BUTTON_LG_MD\} \$\{BUTTON_LOOK\.primary\}`\}\s*>\s*\{WATCHLIST_WORDS\.createList\}/);
+  // create list is never dimmed: no disabled on the dialog's buttons.
+  assert.doesNotMatch(dialog, /disabled=/);
+  assert.match(dialog, />\s*\{WATCHLIST_WORDS\.name\}\s*</);
+  assert.match(dialog, /maxLength=\{LIST_NAME_MAX\}/);
+  // Enter in the field creates it too; the focus starts in the field.
+  assert.match(dialog, /if \(e\.key === 'Enter'\) \{\s*e\.preventDefault\(\);\s*void submit\(\);/);
+  assert.match(dialog, /initialFocus=\{field\}/);
+  // The design system's dialog: its close button named "close", the
+  // addon's question drawn with the same one.
+  const frame = source('Dialog.tsx');
+  assert.match(frame, /aria-label=\{DIALOG_WORDS\.close\}/);
+  assert.match(frame, /role="dialog"\s+aria-modal="true"/);
+  assert.match(source('addons/AddonActions.tsx'), /<Dialog\s+title=\{question\.title\}/);
+});
+
+test("16.C1: settings' groups in their order - language, binge watching, watchlist, feedback, then the addons - each the design system's card titled with its name", () => {
+  const page = source('sections/SettingsPage.tsx');
+  const order = [...page.matchAll(/<Group title=\{([\w.]+)\}>/g)].map((m) => m[1]);
+  assert.deepEqual(order, ['SETTINGS_WORDS.language', 'SETTINGS_WORDS.binge', 'BY_KIND_GROUP', 'SETTINGS_WORDS.feedback', 'SETTINGS_WORDS.addons']);
+  // A card, its name as the title in its head; no line of a group's own.
+  assert.match(page, /<section className=\{CARD\}>\s*<div className=\{CARD_HEAD\}>\s*<h2 className=\{CARD_TITLE\}>\{title\}<\/h2>/);
+  assert.doesNotMatch(page, /subtitle=|function Section\(/);
+  for (const c of ['font-mono', 'font-semibold', 'text-chino-fg']) assert.ok(classes(CARD_TITLE).includes(c), c);
+  for (const c of ['bg-chino-surface', 'border', 'border-chino-border']) assert.ok(classes(CARD).includes(c), c);
+  // Two columns from a computer's width on, language alone in the first.
+  assert.match(page, /<div className="grid gap-6 md:grid-cols-2 md:items-start">\s*<div className="space-y-6">[\s\S]*?<Group title=\{SETTINGS_WORDS\.language\}>[\s\S]*?<\/Group>\s*<\/div>\s*<div className="space-y-6">\s*<Group title=\{SETTINGS_WORDS\.binge\}>/);
+  // The language group's fields by their names, their texts as the hints.
+  assert.deepEqual(SETTINGS_LABELS, { audio: 'Audio', subtitles: 'Subtitles', countdown: 'Countdown' });
+  assert.match(page, /label=\{SETTINGS_LABELS\.audio\}\s+hint=\{AUDIO_SETTING_TEXT\}/);
+  assert.match(page, /label=\{SETTINGS_LABELS\.subtitles\}\s+hint=\{SUBTITLE_SETTING_TEXT\}/);
+  assert.doesNotMatch(page, /Preferred language/);
+  // feedback: who receives a report, and report a bug.
+  assert.equal(SETTINGS_HINTS.feedback, 'Reports go to the people who run this server, with details of the app and the device. Crashes and playback failures are reported on their own.');
+  assert.match(page, /\{SETTINGS_HINTS\.feedback\}/);
+});
+
+test("16.C4: the countdown is the design system's select, \"Countdown\", 1 s to 15 s, its line as the hint - no slider", () => {
+  const page = source('sections/SettingsPage.tsx');
+  assert.match(
+    page,
+    /<SelectField\s+label=\{SETTINGS_LABELS\.countdown\}\s+hint=\{SETTINGS_HINTS\.countdown\}\s+value=\{String\(binge\.countdownSec\)\}\s+options=\{COUNTDOWN_CHOICES\.map\(\(n\) => \(\{ value: String\(n\), label: countdownText\(n\) \}\)\)\}\s+onChange=\{\(v\) => updateBinge\(\{ countdownSec: Number\(v\) \}\)\}/,
+  );
+  assert.doesNotMatch(page, /type="range"|Countdown before auto-skip|Seconds between the countdown/);
+  assert.equal(SETTINGS_HINTS.countdown, 'Seconds the player counts down before it skips the intro or starts the next episode.');
+  // The select: 42 px on a phone, 34 px from a computer's width on, its
+  // choice in the mono face, the chevron in blue; its hint under it.
+  for (const c of ['h-[2.625rem]', 'md:h-[2.125rem]', 'font-mono', 'appearance-none']) assert.ok(classes(SELECT_LOOK.control).includes(c), c);
+  assert.ok(classes(SELECT_LOOK.chevron).includes('text-chino-accent'));
+  assert.match(page, /<select\s+id=\{id\}[\s\S]*?className=\{SELECT_LOOK\.control\}/);
+  assert.match(page, /<span id=\{hintId\} className="text-xs text-chino-dim leading-relaxed">\s*\{hint\}/);
 });

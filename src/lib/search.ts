@@ -83,6 +83,12 @@ export interface SearchState {
   failed: boolean;
 }
 
+/** Whether a search has words: with nothing typed there is no search page,
+ *  and the page stays as it was (docs/chino, search 9.8; 9.C9). */
+export function searchHasWords(query: string): boolean {
+  return query.trim() !== '';
+}
+
 /**
  * What the search page says over its results. Titles and people both count:
  * a query that matches only an actor found something, and saying "No
@@ -90,7 +96,7 @@ export interface SearchState {
  * be searched is not a catalog without a match.
  */
 export function searchHeadline({ query, titles, people, loading, failed }: SearchState): string {
-  if (!query) return 'Search the library';
+  if (!searchHasWords(query)) return '';
   if (loading) return `Searching for "${query}"…`;
   if (failed) return `couldn't search for "${query}"`;
   const found = titles + people;

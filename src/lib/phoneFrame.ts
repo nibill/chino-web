@@ -95,3 +95,13 @@ export function phoneSearchStep(press: 'icon' | 'back' | 'tab', onSearchPage: bo
   if (onSearchPage) return { open: false, empty: false, leave: true, focus: null };
   return { open: false, empty: true, leave: false, focus: 'icon' };
 }
+
+/** The bar a phone shows in place of its own while a screen opened from a
+ *  view shows (2.4.1; 2.C5): the bar's height, the back arrow on 48 px, and
+ *  the screen's name in the mono face. */
+export const SCREEN_BAR = {
+  bar: 'md:hidden shrink-0 h-[var(--chino-header)] pt-[var(--chino-safe-top)] px-2 flex items-center gap-2 bg-chino-bg border-b border-chino-border',
+  back: 'back',
+  backButton: 'shrink-0 w-12 h-12 flex items-center justify-center text-chino-text hover:text-chino-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-chino-cyan',
+  name: 'min-w-0 flex font-mono text-lg font-semibold text-chino-fg whitespace-nowrap',
+} as const;

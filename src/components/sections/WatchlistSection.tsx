@@ -15,7 +15,9 @@ import { MediaRow } from '../MediaRow';
 import { LoadingState } from '../LoadingState';
 import { CouldntLoad } from '../CouldntLoad';
 import { couldntLoad } from '../../lib/loadFailure';
-import { PAGE_HEADING, PART_HEADING, WATCHLIST_WORDS } from '../../lib/chromeWords';
+import { BUTTON_LG_MD, PAGE_HEADING, PART_HEADING, WATCHLIST_WORDS } from '../../lib/chromeWords';
+import { BUTTON_LOOK } from '../addons/AddonParts';
+import { CreateListDialog } from '../CreateListDialog';
 import {
   useWatchlists,
   getWatchlist,
@@ -550,35 +552,9 @@ export function WatchlistSection() {
 
   const openList = lists.find((l) => l.id === openListId) ?? null;
 
-  // Create-list inline form state (the trailing "+ New list" affordance).
-  const [creating, setCreating] = useState(false);
-  const [newName, setNewName] = useState('');
-  const [formErr, setFormErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const createRef = useRef<HTMLInputElement | null>(null);
-  useEffect(() => {
-    if (creating) createRef.current?.focus();
-  }, [creating]);
-
-  const submitCreate = async () => {
-    const name = newName.trim();
-    if (!name) {
-      setFormErr('Enter a name');
-      return;
-    }
-    setBusy(true);
-    setFormErr(null);
-    try {
-      await create(name);
-      // Stay on the hub — the new (empty) shelf appears at the end.
-      setNewName('');
-      setCreating(false);
-    } catch (e) {
-      setFormErr((e as Error).message || 'Could not create list');
-    } finally {
-      setBusy(false);
-    }
-  };
+  // create list: the dialog it opens, and the button that opened it, where
+  // the focus goes back.
+  const [creating, setCreating] = useState<HTMLElement | null>(null);
 
   if (listsLoading && lists.length === 0) {
     return (
@@ -614,7 +590,20 @@ export function WatchlistSection() {
 
   return (
     <div>
-      <h1 className={PAGE_HEADING}>{WATCHLIST_WORDS.heading}</h1>
+      {/* The heading, and create list at the end of its line (docs/chino,
+          watchlist 8.3, 8.4.1; 8.C4): the design system's standard button
+          with a plus, large on a phone. */}
+      <div className="flex items-start justify-between gap-4">
+        <h1 className={PAGE_HEADING}>{WATCHLIST_WORDS.heading}</h1>
+        <button
+          type="button"
+          onClick={(e) => setCreating(e.currentTarget)}
+          className={`shrink-0 mt-0.5 md:mt-1.5 ${BUTTON_LG_MD} ${BUTTON_LOOK.default}`}
+        >
+          <Plus className="w-4 h-4" aria-hidden />
+          {WATCHLIST_WORDS.createList}
+        </button>
+      </div>
 
       {/* One shelf per list — default first, then by createdAt (the
           server's GET /me/watchlists order). */}
@@ -626,63 +615,9 @@ export function WatchlistSection() {
         )
       ))}
 
-      {/* Trailing "+ new list" affordance, in the mono face. */}
-      <div className="flex items-center gap-2 mb-8">
-        {creating ? (
-          <>
-            <input
-              ref={createRef}
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') void submitCreate();
-                if (e.key === 'Escape') {
-                  setCreating(false);
-                  setNewName('');
-                  setFormErr(null);
-                }
-              }}
-              maxLength={60}
-              placeholder="List name"
-              className="bg-chino-bg border border-chino-border px-3 py-1.5 text-sm text-white placeholder-chino-muted focus:outline-none focus:border-chino-accent"
-            />
-            <button
-              onClick={() => void submitCreate()}
-              disabled={busy}
-              className="p-1.5 bg-chino-accent hover:bg-chino-accent/80 text-chino-bg disabled:opacity-50"
-              title={WATCHLIST_WORDS.createList}
-              aria-label={WATCHLIST_WORDS.createList}
-            >
-              {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-            </button>
-            <button
-              onClick={() => {
-                setCreating(false);
-                setNewName('');
-                setFormErr(null);
-              }}
-              className="p-1.5 bg-white/10 hover:bg-white/20 text-white"
-              title={WATCHLIST_WORDS.cancel}
-              aria-label={WATCHLIST_WORDS.cancel}
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </>
-        ) : (
-          <button
-            onClick={() => {
-              setCreating(true);
-              setFormErr(null);
-            }}
-            className="px-4 py-1.5 font-mono text-sm border border-dashed border-chino-border text-chino-accent hover:bg-chino-surface flex items-center gap-1.5"
-          >
-            <Plus className="w-4 h-4" aria-hidden />
-            {WATCHLIST_WORDS.newList}
-          </button>
-        )}
-      </div>
-
-      {formErr ? <p className="text-chino-red text-sm mb-4">{formErr}</p> : null}
+      {creating ? (
+        <CreateListDialog lists={lists} create={create} returnTo={creating} onClose={() => setCreating(null)} />
+      ) : null}
     </div>
   );
 }

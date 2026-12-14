@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ScreenBar } from '../chino/ScreenBar';
+import { SCREEN_BAR } from '../../lib/phoneFrame';
 import { ChinoApp } from '../chino/ChinoApp';
 import { AddonContent } from './AddonContent';
 import { AddonBlocks, AddonFailed } from './AddonParts';
@@ -53,7 +54,7 @@ function AddonPageBar({ route }: { route: AddonRoute }) {
   const named = c ? barName(c) : null;
   // One line: where it is too narrow, the addon's name is cut before the
   // page's title.
-  const look = 'min-w-0 flex font-mono text-lg font-semibold text-chino-fg whitespace-nowrap';
+  const look = SCREEN_BAR.name;
   const name = named ? (
     <>
       <span className={named.title ? 'min-w-[3rem] truncate' : 'min-w-0 truncate'}>{named.addon}</span>
@@ -66,18 +67,9 @@ function AddonPageBar({ route }: { route: AddonRoute }) {
     </>
   ) : null;
   return (
-    <div className="md:hidden shrink-0 h-[var(--chino-header)] pt-[var(--chino-safe-top)] px-2 flex items-center gap-2 bg-chino-bg border-b border-chino-border">
-      <button
-        type="button"
-        onClick={leave}
-        aria-label="Back"
-        title="Back"
-        className="shrink-0 w-12 h-12 flex items-center justify-center text-chino-text hover:text-chino-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-chino-cyan"
-      >
-        <ArrowLeft className="w-5 h-5" aria-hidden />
-      </button>
+    <ScreenBar onBack={leave}>
       {c ? c.slot === 'detail' ? <p className={look}>{name}</p> : <h1 className={look}>{name}</h1> : null}
-    </div>
+    </ScreenBar>
   );
 }
 

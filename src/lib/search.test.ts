@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { mergeAsBefore, SEARCH_TYPES, searchAsBeforeUrls, searchGroups, searchHeadline, searchIsMissing, searchUrl, type SearchState } from './search.ts';
+import { mergeAsBefore, SEARCH_TYPES, searchAsBeforeUrls, searchGroups, searchHasWords, searchHeadline, searchIsMissing, searchUrl, type SearchState } from './search.ts';
 
 const state = (s: Partial<SearchState>): SearchState => ({
   query: 'hoffman',
@@ -33,7 +33,8 @@ test('a search under way, a failed search, no query', () => {
   // face; the query keeps its case.
   assert.equal(searchHeadline(state({ failed: true, people: 1 })), 'couldn\'t search for "hoffman"');
   assert.equal(searchHeadline(state({ query: 'Harbour', failed: true })), 'couldn\'t search for "Harbour"');
-  assert.equal(searchHeadline(state({ query: '' })), 'Search the library');
+  // With nothing typed there is no search page, and nothing to head (9.C9).
+  assert.equal(searchHeadline(state({ query: '' })), '');
 });
 
 test('one search of films and series, the types the page shows', () => {
@@ -86,4 +87,20 @@ test('9.C16: the search page draws its groups in that order, each as it was, und
   const headline = page.indexOf('<h1 ');
   assert.ok(headline > 0 && headline < drawn);
   assert.match(page, /searchHeadline\(\{\s*query,\s*titles: total,\s*people: peopleList\.length,/);
+});
+
+test('9.C9: with nothing typed the page stays as it was - no "Search the library" page', () => {
+  assert.equal(searchHasWords(''), false);
+  assert.equal(searchHasWords('   '), false);
+  assert.equal(searchHasWords('el'), true);
+  // The search's address without words opens home, at home's address.
+  const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
+  assert.match(
+    app,
+    /if \(!searchHasWords\(q\)\) \{\s*window\.history\.replaceState\(window\.history\.state, '', toApp\('\/'\)\);\s*return <ChinoApp \/>;\s*\}\s*return <ChinoApp initialSearchQuery=\{q\} \/>;/,
+  );
+  // The search page draws nothing without words, and says nothing of it.
+  const page = readFileSync(new URL('../components/SearchPage.tsx', import.meta.url), 'utf8');
+  assert.match(page, /if \(!searchHasWords\(query\)\) return null;/);
+  assert.doesNotMatch(page, /Search the library|Type a movie or show title/);
 });

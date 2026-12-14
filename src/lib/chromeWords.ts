@@ -7,23 +7,45 @@
 /** A page's heading: mono, lowercase. */
 export const PAGE_HEADING = 'font-mono text-3xl md:text-4xl font-semibold text-chino-fg mb-6';
 
-/** A section's title on a page: mono, lowercase. */
-export const SECTION_HEADING = 'font-mono text-lg font-semibold text-chino-fg mb-1';
+/** A group's card (docs/chino, settings 16.3.1; 16.C1): the design system's
+ *  card, square, on the raised surface with a hairline border, its name as
+ *  the title in its head - mono, lowercase - over a hairline. */
+export const CARD = 'bg-chino-surface border border-chino-border';
+export const CARD_HEAD = 'px-4 py-3 border-b border-chino-border';
+export const CARD_TITLE = 'm-0 font-mono font-semibold text-[0.8125rem] tracking-[0.01em] text-chino-fg';
+
+/** The design system's select: the box on the recessed surface with the
+ *  control's border, its choice in the mono face, the chevron in blue at its
+ *  end; 42 px high on a phone, 34 px from a computer's width on. */
+export const SELECT_LOOK = {
+  box: 'relative inline-flex items-center w-full sm:w-72 bg-chino-bg-2 border border-[#646C7A] focus-within:border-chino-accent focus-within:shadow-[inset_0_0_0_1px_theme(colors.chino.accent)]',
+  control: 'appearance-none w-full h-[2.625rem] md:h-[2.125rem] pl-3 pr-9 bg-transparent border-0 outline-none font-mono text-[0.8125rem] text-chino-fg cursor-pointer',
+  chevron: 'pointer-events-none absolute right-3 w-4 h-4 text-chino-accent',
+} as const;
 
 /** A quiet button on a page: the raised surface, square, its words mono. */
 export const QUIET_BUTTON = 'inline-flex items-center gap-2 px-4 py-2 bg-chino-surface-2 hover:bg-chino-border-2 font-mono text-sm text-chino-text';
 
-/** The Settings page's chrome. */
+/** The Settings page's chrome: its heading and its groups' names, in their
+ *  order (docs/chino, settings 16.9; 16.C1); the watchlist's is
+ *  BY_KIND_GROUP (lib/watchlistKinds.ts), the addons' after feedback
+ *  (19.10). */
 export const SETTINGS_WORDS = {
   heading: 'settings',
+  language: 'language',
   binge: 'binge watching',
-  audio: 'audio',
-  subtitles: 'subtitles',
   feedback: 'feedback',
   reportBug: 'report a bug',
   /** What the server's addons add (docs/chino, addons in the apps, 19.10). */
   addons: 'addons',
   reset: 'reset to defaults',
+} as const;
+
+/** The settings' names, in the body face as a field's label is (16.9). */
+export const SETTINGS_LABELS = {
+  audio: 'Audio',
+  subtitles: 'Subtitles',
+  countdown: 'Countdown',
 } as const;
 
 /** Settings' hints under a field, in the body face: sentence case - the
@@ -37,14 +59,35 @@ export const SETTINGS_HINTS = {
   /** Under "Auto-play next episode". Off, the credits' "Up next" card
    *  stays, its "Play now" without a countdown. */
   autoPlayNext: 'Starts the next episode when the credits roll. Off, the up next card waits until you play it.',
+  /** Under "Countdown": what the player counts down for on the web - the
+   *  intro it skips and the next episode it starts (16.4.2; the recap comes
+   *  with the player's 11.C20). */
+  countdown: 'Seconds the player counts down before it skips the intro or starts the next episode.',
+  /** feedback's line (16.4.5): who receives a report, and what goes with it. */
+  feedback: 'Reports go to the people who run this server, with details of the app and the device. Crashes and playback failures are reported on their own.',
 } as const;
 
 /** The Watchlist page's chrome. */
 export const WATCHLIST_WORDS = {
   heading: 'watchlist',
-  newList: 'new list',
+  /** The button at the end of the heading's line, the dialog it opens and
+   *  that dialog's emphasized button (docs/chino, watchlist 8.7.1; 8.C4). */
   createList: 'create list',
+  /** The dialog's field. */
+  name: 'Name',
   cancel: 'cancel',
+} as const;
+
+/** The shape of the design system's button at its large size on a phone,
+ *  42 px high, and at its medium size from a computer's width on, 34 px:
+ *  square, its words in the mono face. Its look is BUTTON_LOOK's
+ *  (addons/AddonParts.tsx). */
+export const BUTTON_LG_MD =
+  'relative inline-flex items-center justify-center gap-2 h-[2.625rem] md:h-[2.125rem] px-6 md:px-4 border font-mono font-semibold text-sm md:text-[0.8125rem] whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-chino-cyan aria-busy:cursor-progress';
+
+/** The design system's dialog: its close button, for screen readers. */
+export const DIALOG_WORDS = {
+  close: 'close',
 } as const;
 
 /** A title's kind as a viewer reads it - the grid's and the nav's word: a

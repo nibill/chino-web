@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { ChinoSidebar } from './ChinoSidebar';
 import { ChinoMobileNav } from './ChinoMobileNav';
 import { Header } from '../Header';
@@ -10,7 +10,11 @@ import { SearchPage } from '../SearchPage';
 import { ZapSection } from '../sections/ZapSection';
 import { WatchlistSection } from '../sections/WatchlistSection';
 import { toApp, stripBase } from '../../lib/basepath';
-import { NO_VIEW, framePage } from '../../lib/addonPages';
+import { NO_VIEW, framePage, inAppEntry } from '../../lib/addonPages';
+import { SCREEN_BAR } from '../../lib/phoneFrame';
+import { SETTINGS_WORDS } from '../../lib/chromeWords';
+import { leavePage, markEntry } from '../leavePage';
+import { ScreenBar } from './ScreenBar';
 import { pathOfView } from '../../lib/viewAddress';
 import { AddonToaster } from '../addons/AddonActions';
 
@@ -58,8 +62,28 @@ export function ChinoApp({ initialSearchQuery, initialSection, page }: ChinoAppP
     const to = pathOfView(s);
     if (to === null) return;
     const path = stripBase(window.location.pathname);
-    if (path !== to || window.location.search) window.history.pushState({}, '', toApp(to));
+    // The entry says it was reached from the app, so a screen's back arrow
+    // steps back to it (settings on a phone, 2.C5).
+    if (path !== to || window.location.search) window.history.pushState(inAppEntry(), '', toApp(to));
   };
+
+  // Settings on a phone: the back arrow and its name in place of the bar,
+  // the tabs stay (docs/chino, the frame, 2.4.1; 2.C5). Its entry keeps how
+  // it was reached, so the arrow goes back to the screen it was opened
+  // from, or home where it was opened from elsewhere.
+  const onSettings = !onPage && activeSection === 'settings';
+  useLayoutEffect(() => {
+    if (onSettings) markEntry();
+  }, [onSettings]);
+  const screenBar = onPage
+    ? onPage.bar
+    : onSettings
+      ? (
+          <ScreenBar onBack={leavePage}>
+            <h1 className={SCREEN_BAR.name}>{SETTINGS_WORDS.heading}</h1>
+          </ScreenBar>
+        )
+      : null;
 
   const renderSection = () => {
     if (onPage) return onPage.body;
@@ -88,13 +112,13 @@ export function ChinoApp({ initialSearchQuery, initialSection, page }: ChinoAppP
       <ChinoSidebar activeSection={activeSection} onSectionChange={changeSection} />
 
       <div className="flex-1 flex flex-col overflow-hidden">
-        {onPage ? (
+        {screenBar ? (
           <>
-            {/* A phone shows the page's own bar in place of its bar. */}
+            {/* A phone shows the screen's own bar in place of its bar. */}
             <div className="hidden md:block">
               <Header onSettings={() => changeSection('settings')} onHome={() => changeSection('home')} view={activeSection} />
             </div>
-            {onPage.bar}
+            {screenBar}
           </>
         ) : (
           <Header onSettings={() => changeSection('settings')} onHome={() => changeSection('home')} view={activeSection} />

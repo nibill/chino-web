@@ -245,6 +245,12 @@ export function markedEntry(e: PageEntry): Record<string, unknown> | null {
   return { ...rest, [REACHED_FROM_APP]: reachedFromApp(e) };
 }
 
+/** The state of an entry the app pushes itself, from one of its own
+ *  pages: reached from the app. */
+export function inAppEntry(): Record<string, unknown> {
+  return { [REACHED_FROM_APP]: true };
+}
+
 /** Where back goes from a page, or from one that is gone: one step back,
  *  where the entry before it is a page of the app; else home, in place of
  *  the page's entry. */

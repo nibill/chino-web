@@ -33,7 +33,9 @@ test('2.C6: a reload on a view opens it: the app routes each address to its view
   // Choosing a view pushes its address, so back returns to the one before.
   const shell = read('../components/chino/ChinoApp.tsx');
   assert.match(shell, /const to = pathOfView\(s\);/);
-  assert.match(shell, /window\.history\.pushState\(\{\}, '', toApp\(to\)\)/);
+  // Its entry says it was reached from the app (inAppEntry), so a screen's
+  // back arrow steps back to the one before (settings on a phone, 2.C5).
+  assert.match(shell, /window\.history\.pushState\(inAppEntry\(\), '', toApp\(to\)\)/);
 });
 
 test("2.C6: the rail's items are links to their views' addresses; a plain press opens the view in place", () => {

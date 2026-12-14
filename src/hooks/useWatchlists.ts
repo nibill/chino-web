@@ -139,15 +139,23 @@ export async function getMemberships(
 }
 
 // Surfaces the server's error message ("name exists", "too many lists",
-// "cannot delete default") so the UI can show it inline. Falls back to a
-// generic status-coded message when the body isn't the expected shape.
+// "cannot delete default") so the UI can say what it means: chino-api writes
+// them as plain text, a JSON body's error or message is read too. Falls back
+// to a generic status-coded message when the body says nothing.
 async function listError(r: Response): Promise<Error> {
   let msg = `request failed (${r.status})`;
   try {
-    const j = (await r.json()) as { error?: string; message?: string };
-    msg = j.error || j.message || msg;
+    const text = (await r.text()).trim();
+    let said = text;
+    try {
+      const j = JSON.parse(text) as { error?: string; message?: string };
+      said = (j && typeof j === 'object' ? j.error || j.message : '') || '';
+    } catch {
+      // plain text, as chino-api writes it
+    }
+    if (said && said.length <= 200) msg = said;
   } catch {
-    // non-JSON body — keep the status-coded fallback
+    // no body — keep the status-coded fallback
   }
   const err = new Error(msg) as Error & { status?: number };
   err.status = r.status;

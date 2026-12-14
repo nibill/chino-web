@@ -4,7 +4,7 @@ import { PersonAvatar } from './PersonAvatar';
 import { useSearch } from '../hooks/useSearch';
 import { useGroupWords, useSearchPosterWidth } from '../hooks/useSearchGroups';
 import { toApp } from '../lib/basepath';
-import { searchGroups, searchHeadline } from '../lib/search';
+import { searchGroups, searchHasWords, searchHeadline } from '../lib/search';
 import { ExtensionSlot } from './ExtensionSlot';
 import { SearchGroups } from './addons/SearchGroups';
 import { useContributions, useContributionsKnown } from '../hooks/useContributions';
@@ -77,6 +77,10 @@ export function SearchPage({ query }: SearchPageProps) {
   const page = useRef<HTMLDivElement>(null);
   const posterWidth = useSearchPosterWidth(page);
 
+  // With nothing typed there is no search page: the page stays as it was
+  // (9.C9; App.tsx opens home at the search's address without words).
+  if (!searchHasWords(query)) return null;
+
   return (
     <div ref={page}>
       {/* A search that couldn't be made says so in its heading, in the mono
@@ -84,10 +88,7 @@ export function SearchPage({ query }: SearchPageProps) {
           (docs/chino, playback: when a page couldn't load). */}
       <h1 className={`text-2xl font-semibold ${catalogError && !loading ? 'font-mono mb-3' : 'mb-6'}`}>{headline}</h1>
 
-      {!query ? (
-        <p className="text-chino-muted">Type a movie or show title in the search bar to look it up.</p>
-      ) : (
-        <>
+      <>
           {groups.map((group, i) =>
             group === 'titles' ? (
               // Titles — rendered in server order. The room under them is
@@ -159,8 +160,7 @@ export function SearchPage({ query }: SearchPageProps) {
           {!loading && !catalogError && total === 0 && peopleList.length === 0 && oldButtons ? (
             <ExtensionSlot slot="search.empty" vars={{ q: query }} />
           ) : null}
-        </>
-      )}
+      </>
     </div>
   );
 }

@@ -7,11 +7,14 @@ import {
   PHONE_LOOK,
   PHONE_TABS,
   PRODUCT_NAME,
+  SCREEN_BAR,
   SEARCH_WORDS,
   currentTab,
   phoneSearchStep,
   searchOpenAtStart,
 } from './phoneFrame.ts';
+import { backStep, inAppEntry, markedEntry, type PageEntry } from './addonPages.ts';
+import { SETTINGS_WORDS } from './chromeWords.ts';
 
 const classes = (look: string) => look.split(/\s+/);
 const remOf = (look: string, prefix: string) => Number(classes(look).find((c) => c.startsWith(prefix))?.match(/([\d.]+)rem/)?.[1]);
@@ -83,4 +86,48 @@ test("2.C3: the field is open from the start only on the search's page, with its
   assert.equal(searchOpenAtStart(true, '  '), false);
   assert.equal(searchOpenAtStart(false, 'sin'), false);
   assert.equal(searchOpenAtStart(false, ''), false);
+});
+
+test('2.C5: settings on a phone - the back arrow and "settings" in place of the bar, the tabs stay; a computer keeps the bar', () => {
+  // The bar: below md alone, the bar's height, the back arrow on 48 px named
+  // "back", the screen's name in the mono face.
+  const bar = classes(SCREEN_BAR.bar);
+  for (const c of ['md:hidden', 'h-[var(--chino-header)]']) assert.ok(bar.includes(c), c);
+  for (const c of ['w-12', 'h-12']) assert.ok(classes(SCREEN_BAR.backButton).includes(c), c);
+  assert.equal(SCREEN_BAR.back, 'back');
+  assert.ok(classes(SCREEN_BAR.name).includes('font-mono'));
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const shell = read('../components/chino/ChinoApp.tsx');
+  // On settings the frame's header is there from md on only, and the bar
+  // says "settings"; its back arrow leaves the way settings was reached.
+  assert.match(shell, /const onSettings = !onPage && activeSection === 'settings';/);
+  assert.match(shell, /<ScreenBar onBack=\{leavePage\}>\s*<h1 className=\{SCREEN_BAR\.name\}>\{SETTINGS_WORDS\.heading\}<\/h1>\s*<\/ScreenBar>/);
+  assert.match(shell, /\{screenBar \? \(\s*<>[\s\S]*?<div className="hidden md:block">\s*<Header [\s\S]*?\/>\s*<\/div>\s*\{screenBar\}/);
+  assert.match(shell, /if \(onSettings\) markEntry\(\);/);
+  // The tabs stay.
+  assert.match(shell, /<ChinoMobileNav activeSection=\{activeSection\} onSectionChange=\{changeSection\} \/>/);
+  assert.equal(SETTINGS_WORDS.heading, 'settings');
+  // The page's own heading is the computer's.
+  const page = read('../components/sections/SettingsPage.tsx');
+  assert.match(page, /<h1 className=\{`hidden md:block \$\{PAGE_HEADING\}`\}>\{SETTINGS_WORDS\.heading\}<\/h1>/);
+  // An addon's page has the same bar.
+  assert.match(read('../components/addons/AddonPage.tsx'), /<ScreenBar onBack=\{leave\}>/);
+});
+
+test('2.C5: back from settings opened in the app goes one step back; opened from elsewhere, home', () => {
+  const entry = (state: unknown, more: Partial<PageEntry> = {}): PageEntry => ({
+    state,
+    referrer: '',
+    here: 'https://media.example.org/settings',
+    base: '',
+    loadedAt: '/movies',
+    navigation: 'navigate',
+    entries: 3,
+    ...more,
+  });
+  // A view the app pushes says it was reached from the app.
+  assert.equal(backStep(entry(inAppEntry())), 'back');
+  assert.equal(markedEntry(entry(inAppEntry())), null);
+  // Settings loaded at its own address, from nowhere: home.
+  assert.equal(backStep(entry(null, { loadedAt: '/settings', entries: 1 })), 'home');
 });

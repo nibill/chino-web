@@ -58,6 +58,33 @@ const SETTINGS_KEY = 'chino:settings:v1';
 // intro again.
 export const BINGE_CONTINUATION_WINDOW_MS = 6 * 3600 * 1000;
 
+/** The countdown's choices, in seconds: 1 to 15, 3 at first (docs/chino,
+ *  settings 16.4.2; 16.C4). */
+export const COUNTDOWN_MIN = 1;
+export const COUNTDOWN_MAX = 15;
+export const COUNTDOWN_CHOICES: readonly number[] = Array.from(
+  { length: COUNTDOWN_MAX - COUNTDOWN_MIN + 1 },
+  (_, i) => COUNTDOWN_MIN + i,
+);
+
+/** A countdown's name in its select: "3 s". */
+export function countdownText(seconds: number): string {
+  return `${seconds} s`;
+}
+
+/**
+ * The countdown a stored value means, as the select shows it and the player
+ * counts: a whole number of seconds from 1 to 15. One outside them - kept by
+ * an older version, or by hand - is taken as the nearest end, and one that
+ * is no number as the 3 seconds at first. Reading it writes nothing: the
+ * stored value stays until the person picks another.
+ */
+export function countdownSeconds(stored: unknown): number {
+  const n = typeof stored === 'number' ? stored : typeof stored === 'string' && stored.trim() !== '' ? Number(stored) : NaN;
+  if (!Number.isFinite(n)) return DEFAULT_SETTINGS.binge.countdownSec;
+  return Math.min(COUNTDOWN_MAX, Math.max(COUNTDOWN_MIN, Math.round(n)));
+}
+
 export function loadSettings(): ChinoSettings {
   if (typeof window === 'undefined') return DEFAULT_SETTINGS;
   try {
@@ -67,7 +94,7 @@ export function loadSettings(): ChinoSettings {
     // autoSkipCredits was a toggle nothing read; a stored one is dropped.
     const { autoSkipCredits: _unused, ...binge } = parsed.binge ?? {};
     return {
-      binge: { ...DEFAULT_SETTINGS.binge, ...binge },
+      binge: { ...DEFAULT_SETTINGS.binge, ...binge, countdownSec: countdownSeconds(binge.countdownSec ?? DEFAULT_SETTINGS.binge.countdownSec) },
       subtitles: { ...DEFAULT_SETTINGS.subtitles, ...(parsed.subtitles ?? {}) },
       audio: { ...DEFAULT_SETTINGS.audio, ...(parsed.audio ?? {}) },
     };
@@ -79,12 +106,28 @@ export function loadSettings(): ChinoSettings {
 export function saveSettings(s: ChinoSettings) {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
+    window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(keptCountdown(s)));
     // Cross-tab + same-tab listeners pick this up.
     window.dispatchEvent(new CustomEvent('chino:settings-changed'));
   } catch {
     /* quota / private mode — ignore */
   }
+}
+
+/** The settings to keep, with the stored countdown as it was where the
+ *  person didn't pick another: a stored value outside 1 to 15 is shown and
+ *  counted as the nearest end (countdownSeconds), and stays as it was
+ *  stored while another setting changes. */
+function keptCountdown(s: ChinoSettings): ChinoSettings {
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(SETTINGS_KEY) ?? 'null')?.binge?.countdownSec;
+    if (stored !== undefined && stored !== s.binge.countdownSec && countdownSeconds(stored) === s.binge.countdownSec) {
+      return { ...s, binge: { ...s.binge, countdownSec: stored } };
+    }
+  } catch {
+    /* nothing readable stored - keep what is given */
+  }
+  return s;
 }
 
 /** Hook returning the current settings plus an updater that persists. */

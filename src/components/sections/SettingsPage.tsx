@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { useAuth } from 'react-oidc-context';
-import { AlertTriangle, Bug } from 'lucide-react';
-import { useSettings, DEFAULT_SETTINGS } from '../../lib/settings';
+import { AlertTriangle, Bug, ChevronDown } from 'lucide-react';
+import { COUNTDOWN_CHOICES, DEFAULT_SETTINGS, countdownText, useSettings } from '../../lib/settings';
 import { BugReportDialog } from '../BugReportDialog';
 import { CouldntLoad } from '../CouldntLoad';
 import { LoadingState } from '../LoadingState';
@@ -13,7 +13,17 @@ import { useContributions } from '../../hooks/useContributions';
 import { ADDONS_SENTENCE, addonsGroup, addsText } from '../../lib/serverAdds';
 import { BY_KIND_GROUP, BY_KIND_HINT, BY_KIND_LABEL, BY_KIND_SAVE_FAILED } from '../../lib/watchlistKinds';
 import { AUDIO_SETTING_TEXT, audioOptions, sameChoice, subtitleOptions, type LanguageOptions } from '../../lib/settingsLanguages';
-import { PAGE_HEADING, QUIET_BUTTON, SECTION_HEADING, SETTINGS_HINTS, SETTINGS_WORDS } from '../../lib/chromeWords';
+import {
+  CARD,
+  CARD_HEAD,
+  CARD_TITLE,
+  PAGE_HEADING,
+  QUIET_BUTTON,
+  SELECT_LOOK,
+  SETTINGS_HINTS,
+  SETTINGS_LABELS,
+  SETTINGS_WORDS,
+} from '../../lib/chromeWords';
 
 /**
  * The server's subtitle languages for Settings (GET
@@ -52,6 +62,13 @@ function useSubtitleLanguages() {
  * Client-side settings page. All values live in localStorage; the
  * server doesn't see them and they're per-device — that's the right
  * scope for playback ergonomics like binge auto-skip behaviour.
+ *
+ * Its groups, in their order (docs/chino, settings 16.3, 16.4; 16.C1):
+ * language, binge watching, watchlist, feedback, then the server's addons
+ * (19.10); each the design system's card with its name as the title, in
+ * two columns from a computer's width on - language alone in the first.
+ * On a phone the bar shows the back arrow and "settings" in place of the
+ * page's heading (ChinoApp, 2.C5).
  */
 export function SettingsPage() {
   const [settings, setSettings] = useSettings();
@@ -65,117 +82,110 @@ export function SettingsPage() {
     setSettings({ ...settings, binge: { ...binge, ...patch } });
 
   return (
-    <div className="max-w-2xl">
-      {/* The page's chrome - its heading, the sections' titles, the buttons -
-          in the mono face, lowercase; labels and hints in the body face. */}
-      <h1 className={PAGE_HEADING}>{SETTINGS_WORDS.heading}</h1>
+    <div className="max-w-5xl">
+      {/* The page's chrome - its heading, the groups' names, the buttons -
+          in the mono face, lowercase; labels and hints in the body face. On
+          a phone the bar says its name. */}
+      <h1 className={`hidden md:block ${PAGE_HEADING}`}>{SETTINGS_WORDS.heading}</h1>
 
-      <Section
-        title={SETTINGS_WORDS.binge}
-        subtitle="When you watch episodes back-to-back, the player can skip the parts that repeat. A countdown shows first, so you can cancel."
-      >
-        <Toggle
-          label="Auto-skip intros"
-          help={SETTINGS_HINTS.autoSkipIntro}
-          value={binge.autoSkipIntro}
-          onChange={(v) => updateBinge({ autoSkipIntro: v })}
-        />
-        <Toggle
-          label="Auto-play next episode"
-          help={SETTINGS_HINTS.autoPlayNext}
-          value={binge.autoPlayNext}
-          onChange={(v) => updateBinge({ autoPlayNext: v })}
-        />
-        <NumberField
-          label="Countdown before auto-skip"
-          help="Seconds between the countdown appearing and the player skipping."
-          value={binge.countdownSec}
-          min={1}
-          max={15}
-          suffix="s"
-          onChange={(v) => updateBinge({ countdownSec: v })}
-        />
-      </Section>
-
-      {/* The account's, kept by the server, where it keeps it and fills a
-          list by kind (docs/chino, settings 16.4.7); left out elsewhere. */}
-      {byKind.offered && (
-        <Section title={BY_KIND_GROUP}>
-          <Toggle
-            label={BY_KIND_LABEL}
-            help={BY_KIND_HINT}
-            value={byKind.saving ?? byKind.on}
-            busy={byKind.reading || byKind.saving !== null}
-            onChange={(v) => byKind.press(v)}
-          />
-          {byKind.saveFailed ? (
-            <div role="alert" className="flex items-start gap-2 bg-chino-red/10 border border-chino-red/30 px-3 py-2 m-4 text-sm">
-              <AlertTriangle className="w-4 h-4 text-chino-red mt-0.5 shrink-0" aria-hidden="true" />
-              <p>
-                <span className="text-white font-medium">{BY_KIND_SAVE_FAILED}</span>{' '}
-                <span className="text-chino-text">{failureReason(caseOf(byKind.saveFailed, 'list'))}</span>
-              </p>
-            </div>
-          ) : null}
-        </Section>
-      )}
-
-      <Section title={SETTINGS_WORDS.audio} subtitle={AUDIO_SETTING_TEXT}>
-        <LanguageSetting
-          label="Preferred language"
-          value={settings.audio.preferredLang}
-          options={audioOptions(settings.audio.preferredLang)}
-          onChange={(v) => setSettings({ ...settings, audio: { preferredLang: v } })}
-        />
-      </Section>
-
-      {/* The server's subtitle languages, named as the player's menus name
-          them; every language where the server names none; why, where they
-          couldn't load. */}
-      <Section title={SETTINGS_WORDS.subtitles} subtitle={SUBTITLE_SETTING_TEXT}>
-        {subtitleLanguages.error ? (
-          <CouldntLoad
-            title={couldntLoad('the subtitle languages')}
-            error={subtitleLanguages.error}
-            onRetry={subtitleLanguages.retry}
-            level={3}
-          />
-        ) : subtitleLanguages.list ? (
-          <LanguageSetting
-            label="Preferred language"
-            value={settings.subtitles.preferredLang}
-            options={subtitleOptions(subtitleLanguages.list, settings.subtitles.preferredLang)}
-            onChange={(v) => setSettings({ ...settings, subtitles: { preferredLang: v } })}
-          />
-        ) : (
-          <div className="p-4">
-            <LoadingState message="Loading the subtitle languages…" />
-          </div>
-        )}
-      </Section>
-
-      {/* Offered only when this server files reports; otherwise the form would fail. */}
-      {feedbackAvailable() && (
-      <Section
-        title={SETTINGS_WORDS.feedback}
-        subtitle="Reports go to the people who run this server, with a screenshot of the page if you attach one."
-      >
-        <div className="flex items-start justify-between gap-4 p-4">
-          <span className="flex-1">
-            <span className="block text-white font-medium">Report a bug</span>
-            <span className="block text-xs text-chino-muted mt-1 leading-relaxed">
-              Opens a short form. Crashes and playback failures are also reported automatically, without a screenshot.
-            </span>
-          </span>
-          <button onClick={() => setBugDialogOpen(true)} className={`shrink-0 ${QUIET_BUTTON}`}>
-            <Bug className="w-4 h-4" aria-hidden />
-            {SETTINGS_WORDS.reportBug}
-          </button>
+      <div className="grid gap-6 md:grid-cols-2 md:items-start">
+        <div className="space-y-6">
+          {/* The server's subtitle languages, named as the player's menus
+              name them; every language where the server names none; why,
+              where they couldn't load. */}
+          <Group title={SETTINGS_WORDS.language}>
+            <LanguageSetting
+              label={SETTINGS_LABELS.audio}
+              hint={AUDIO_SETTING_TEXT}
+              value={settings.audio.preferredLang}
+              options={audioOptions(settings.audio.preferredLang)}
+              onChange={(v) => setSettings({ ...settings, audio: { preferredLang: v } })}
+            />
+            {subtitleLanguages.error ? (
+              <CouldntLoad
+                title={couldntLoad('the subtitle languages')}
+                error={subtitleLanguages.error}
+                onRetry={subtitleLanguages.retry}
+                level={3}
+              />
+            ) : subtitleLanguages.list ? (
+              <LanguageSetting
+                label={SETTINGS_LABELS.subtitles}
+                hint={SUBTITLE_SETTING_TEXT}
+                value={settings.subtitles.preferredLang}
+                options={subtitleOptions(subtitleLanguages.list, settings.subtitles.preferredLang)}
+                onChange={(v) => setSettings({ ...settings, subtitles: { preferredLang: v } })}
+              />
+            ) : (
+              <div className="p-4">
+                <LoadingState message="Loading the subtitle languages…" />
+              </div>
+            )}
+          </Group>
         </div>
-      </Section>
-      )}
 
-      <AddonsGroup />
+        <div className="space-y-6">
+          <Group title={SETTINGS_WORDS.binge}>
+            <Toggle
+              label="Auto-skip intros"
+              help={SETTINGS_HINTS.autoSkipIntro}
+              value={binge.autoSkipIntro}
+              onChange={(v) => updateBinge({ autoSkipIntro: v })}
+            />
+            <Toggle
+              label="Auto-play next episode"
+              help={SETTINGS_HINTS.autoPlayNext}
+              value={binge.autoPlayNext}
+              onChange={(v) => updateBinge({ autoPlayNext: v })}
+            />
+            <SelectField
+              label={SETTINGS_LABELS.countdown}
+              hint={SETTINGS_HINTS.countdown}
+              value={String(binge.countdownSec)}
+              options={COUNTDOWN_CHOICES.map((n) => ({ value: String(n), label: countdownText(n) }))}
+              onChange={(v) => updateBinge({ countdownSec: Number(v) })}
+            />
+          </Group>
+
+          {/* The account's, kept by the server, where it keeps it and fills a
+              list by kind (docs/chino, settings 16.4.7); left out elsewhere. */}
+          {byKind.offered && (
+            <Group title={BY_KIND_GROUP}>
+              <Toggle
+                label={BY_KIND_LABEL}
+                help={BY_KIND_HINT}
+                value={byKind.saving ?? byKind.on}
+                busy={byKind.reading || byKind.saving !== null}
+                onChange={(v) => byKind.press(v)}
+              />
+              {byKind.saveFailed ? (
+                <div role="alert" className="flex items-start gap-2 bg-chino-red/10 border border-chino-red/30 px-3 py-2 m-4 text-sm">
+                  <AlertTriangle className="w-4 h-4 text-chino-red mt-0.5 shrink-0" aria-hidden="true" />
+                  <p>
+                    <span className="text-white font-medium">{BY_KIND_SAVE_FAILED}</span>{' '}
+                    <span className="text-chino-text">{failureReason(caseOf(byKind.saveFailed, 'list'))}</span>
+                  </p>
+                </div>
+              ) : null}
+            </Group>
+          )}
+
+          {/* Offered only when this server files reports; otherwise the form would fail. */}
+          {feedbackAvailable() && (
+            <Group title={SETTINGS_WORDS.feedback}>
+              <div className="flex items-start justify-between gap-4 p-4">
+                <span className="flex-1 block text-xs text-chino-muted leading-relaxed">{SETTINGS_HINTS.feedback}</span>
+                <button onClick={() => setBugDialogOpen(true)} className={`shrink-0 ${QUIET_BUTTON}`}>
+                  <Bug className="w-4 h-4" aria-hidden />
+                  {SETTINGS_WORDS.reportBug}
+                </button>
+              </div>
+            </Group>
+          )}
+
+          <AddonsGroup />
+        </div>
+      </div>
 
       <div className="mt-8 pt-6 border-t border-chino-border-2">
         <button onClick={() => setSettings(DEFAULT_SETTINGS)} className={QUIET_BUTTON}>
@@ -200,8 +210,9 @@ function AddonsGroup() {
   const rows = addonsGroup(contributions);
   if (!rows) return null;
   return (
-    <Section title={SETTINGS_WORDS.addons} subtitle={ADDONS_SENTENCE}>
-      <ul className="divide-y divide-chino-border-2">
+    <Group title={SETTINGS_WORDS.addons}>
+      <p className="px-4 pt-4 text-xs text-chino-muted leading-relaxed">{ADDONS_SENTENCE}</p>
+      <ul className="divide-y divide-chino-border">
         {rows.map((row) => (
           <li key={row.addon} className="p-4">
             <span className="block text-white font-medium break-words">{row.name}</span>
@@ -209,26 +220,19 @@ function AddonsGroup() {
           </li>
         ))}
       </ul>
-    </Section>
+    </Group>
   );
 }
 
-function Section({
-  title,
-  subtitle,
-  children,
-}: {
-  title: string;
-  subtitle?: string;
-  children: React.ReactNode;
-}) {
+/** A group: the design system's card, its name as the title in its head
+ *  (16.3.1), its settings one under the other. */
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="mb-10">
-      <h2 className={SECTION_HEADING}>{title}</h2>
-      {subtitle ? <p className="text-sm text-chino-muted mb-5">{subtitle}</p> : null}
-      <div className="bg-chino-surface border border-chino-border-2 divide-y divide-chino-border-2">
-        {children}
+    <section className={CARD}>
+      <div className={CARD_HEAD}>
+        <h2 className={CARD_TITLE}>{title}</h2>
       </div>
+      <div className="divide-y divide-chino-border">{children}</div>
     </section>
   );
 }
@@ -278,90 +282,83 @@ function Toggle({
   );
 }
 
-function NumberField({
+/** The design system's select in a field: its label, the box with its
+ *  choice and the chevron, the browser's own list, and the hint under it;
+ *  42 px high on a phone, 34 px from a computer's width on. */
+function SelectField({
   label,
-  help,
+  hint,
   value,
-  min,
-  max,
-  suffix,
+  options,
   onChange,
 }: {
   label: string;
-  help?: string;
-  value: number;
-  min: number;
-  max: number;
-  suffix?: string;
-  onChange: (v: number) => void;
+  hint?: string;
+  value: string;
+  options: readonly { value: string; label: string }[];
+  onChange: (v: string) => void;
 }) {
+  const id = useId();
+  const hintId = useId();
   return (
-    <div className="flex items-start justify-between gap-4 p-4">
-      <span className="flex-1">
-        <span className="block text-white font-medium">{label}</span>
-        {help ? <span className="block text-xs text-chino-muted mt-1 leading-relaxed">{help}</span> : null}
-      </span>
-      <div className="flex items-center gap-2 shrink-0">
-        <input
-          type="range"
-          min={min}
-          max={max}
+    <div className="p-4 flex flex-col gap-2">
+      <label htmlFor={id} className="text-[0.8125rem] font-medium text-chino-text">
+        {label}
+      </label>
+      <span className={SELECT_LOOK.box}>
+        <select
+          id={id}
           value={value}
-          onChange={(e) => onChange(Number(e.target.value))}
-          className="w-32 accent-chino-accent"
-        />
-        <span className="text-sm text-chino-text w-10 text-right tabular-nums">
-          {value}{suffix}
+          aria-describedby={hint ? hintId : undefined}
+          onChange={(e) => onChange(e.target.value)}
+          className={SELECT_LOOK.control}
+        >
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown aria-hidden className={SELECT_LOOK.chevron} />
+      </span>
+      {hint ? (
+        <span id={hintId} className="text-xs text-chino-dim leading-relaxed">
+          {hint}
         </span>
-      </div>
+      ) : null}
     </div>
   );
 }
 
 /** A language setting: the few the server names as chips, every language
- *  as a list to pick from. */
+ *  as the design system's select; its text as the hint (16.4.1). */
 function LanguageSetting({
   label,
+  hint,
   value,
   options,
   onChange,
 }: {
   label: string;
+  hint: string;
   value: string;
   options: LanguageOptions;
   onChange: (v: string) => void;
 }) {
-  const id = useId();
-  if (!options.every) return <ChipRow label={label} value={value} options={options.choices} onChange={onChange} />;
+  if (!options.every) return <ChipRow label={label} hint={hint} value={value} options={options.choices} onChange={onChange} />;
   const picked = options.choices.find((c) => sameChoice(c.value, value))?.value ?? value;
-  return (
-    <div className="p-4">
-      <label htmlFor={id} className="block text-white font-medium mb-3">
-        {label}
-      </label>
-      <select
-        id={id}
-        value={picked}
-        onChange={(e) => onChange(e.target.value)}
-        className="w-full sm:w-72 h-10 px-3 bg-chino-bg border border-chino-border text-sm text-chino-text focus:outline-none focus:border-chino-accent"
-      >
-        {options.choices.map((c) => (
-          <option key={c.value} value={c.value}>
-            {c.label}
-          </option>
-        ))}
-      </select>
-    </div>
-  );
+  return <SelectField label={label} hint={hint} value={picked} options={options.choices} onChange={onChange} />;
 }
 
 function ChipRow({
   label,
+  hint,
   value,
   options,
   onChange,
 }: {
   label: string;
+  hint: string;
   value: string;
   options: { value: string; label: string }[];
   onChange: (v: string) => void;
@@ -387,6 +384,7 @@ function ChipRow({
           );
         })}
       </div>
+      <span className="block mt-2 text-xs text-chino-dim leading-relaxed">{hint}</span>
     </div>
   );
 }

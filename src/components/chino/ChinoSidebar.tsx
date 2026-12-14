@@ -1,6 +1,6 @@
 import { useEffect, useRef, type MouseEvent as ReactMouseEvent } from 'react';
 import { Home, Film, Tv, Settings, Zap, Bookmark, ChevronRight, type LucideIcon } from 'lucide-react';
-import { RAIL_LOOK, RAIL_RULE, RAIL_VIEWS, RAIL_WORDS, railLook } from '../../lib/rail';
+import { RAIL_FOCUS, RAIL_LOOK, RAIL_RULE, RAIL_VIEWS, RAIL_WORDS, railLook } from '../../lib/rail';
 import { VIEW_PATHS, followsInApp, type View } from '../../lib/viewAddress';
 import { toApp } from '../../lib/basepath';
 
@@ -20,10 +20,11 @@ interface ChinoSidebarProps {
 
 export function ChinoSidebar({ activeSection, onSectionChange }: ChinoSidebarProps) {
   // Single button cell shape, reused for logo + nav + settings so they
-  // all align vertically. 64×64 outer (matches nav button inside p-2),
-  // 24×24 inner icon, 8px corner radius.
+  // all align vertically: a 48×48 square with 16 px on either side (px-4
+  // in the rail's 80), a 24×24 icon inside, and the keyboard's focus ring
+  // around the square.
   const cellBase =
-    'w-12 h-12 mx-auto flex items-center justify-center rounded-lg transition-all';
+    `w-12 h-12 mx-auto flex items-center justify-center rounded-lg transition-all ${RAIL_FOCUS}`;
 
   // Where the tabs don't fit the rail's height - a phone on its side leaves
   // it some 360 px, and the logo cell, the five tabs and Settings take 432 -

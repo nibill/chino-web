@@ -89,7 +89,7 @@ export function ChinoSidebar({ activeSection, onSectionChange }: ChinoSidebarPro
       <nav
         ref={navRef}
         aria-label={RAIL_WORDS.rail}
-        className="flex-1 min-h-0 overflow-y-auto px-4 pt-4 space-y-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex-1 min-h-0 overflow-y-auto px-4 pt-4 pb-1 scroll-py-1 space-y-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {RAIL_VIEWS.map((item) => {
           const Icon = VIEW_ICONS[item.id];

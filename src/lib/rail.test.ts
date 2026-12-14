@@ -63,6 +63,11 @@ test('2.C2: the keyboard\'s focus rings the item\'s square, not the bar beside i
   const source = rail();
   assert.match(source, /const cellBase =\s+`[^`]*\$\{RAIL_FOCUS\}`;/);
   assert.equal(source.match(/className=\{`\$\{cellBase\} /g)?.length, 3);
+  // The ring needs 4 px around the square (2 of gap, 2 of ring), also where
+  // the views' column scrolls, on a phone held sideways: 4 px of room under
+  // the last view, and a view scrolled into sight stops 4 px from the
+  // column's edge, whether the browser's focus or the app scrolled it.
+  assert.match(source, /className="flex-1 min-h-0 overflow-y-auto px-4 pt-4 pb-1 scroll-py-1 space-y-2 /);
 });
 
 test('2.C2: in forced colours the rule is a border and the current view\'s bar the highlight colour', () => {

@@ -693,7 +693,7 @@ test('15.C1: the words of 15.9 - notifications, never notices; mark all read, op
   assert.match(code, /<MarkAllRead keepFocus=\{panelRef\} className=\{QUIET_BUTTON\} \/>/);
   // In the screen's bar its words alone, as figure 15.5 draws it, the focus
   // kept in the list after it.
-  assert.match(code, /<MarkAllRead keepFocus=\{screenList\} icon=\{false\} className=\{NOTICES_BAR_BUTTON\} \/>/);
+  assert.equal(code.match(/<MarkAllRead keepFocus=\{screenList\} icon=\{false\} className=\{NOTICES_BAR_BUTTON\} buttonRef=\{markButton\} \/>/g)?.length, 2);
   assert.match(code, /NOTICES_BAR_BUTTON = `ml-auto shrink-0 \$\{BUTTON_LG_MD\} !px-3 \$\{BUTTON_LOOK\.quiet\}`/);
 });
 

@@ -1,4 +1,4 @@
-import { Component, createContext, useCallback, useContext, useEffect, useRef, useState, type MutableRefObject, type ReactNode, type RefObject } from 'react';
+import { Component, createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type ReactNode, type RefObject } from 'react';
 import { Bell, CheckCheck, X } from 'lucide-react';
 import { useNotices, type Notices } from '../hooks/useNotices';
 import { browserIsTabAccount, useContributions } from '../hooks/useContributions';
@@ -6,7 +6,7 @@ import { toApp } from '../lib/basepath';
 import { PHONE_LOOK } from '../lib/phoneFrame';
 import { BUTTON_LG_MD, HIT_48, QUIET_BUTTON } from '../lib/chromeWords';
 import { BUTTON_LOOK } from './addons/AddonParts';
-import { PHONE_FRAME_QUERY, browserNoticesHistory } from '../lib/noticesScreen';
+import { PHONE_FRAME_QUERY, browserNoticesHistory, markAllReadFits } from '../lib/noticesScreen';
 import { NothingYet } from './addons/AddonParts';
 import {
   NOTIFICATION_WORDS,
@@ -64,6 +64,12 @@ interface NoticesShared {
   viewChosen: (samePlace: boolean, push: () => void) => void;
   /** The screen's list, where the focus stays after mark all read. */
   screenList: MutableRefObject<HTMLDivElement | null>;
+  /** Mark all read stands under the bar: beside the heading it does not
+   *  fit (NoticesBarEnd measures it). */
+  markBelow: boolean;
+  setMarkBelow: (below: boolean) => void;
+  /** The screen's mark all read, wherever it stands. */
+  markButton: MutableRefObject<HTMLButtonElement | null>;
 }
 
 const NoticesContext = createContext<NoticesShared | null>(null);
@@ -93,6 +99,8 @@ export function NoticesProvider({ children }: { children: ReactNode }) {
   const steps = browserNoticesHistory();
   const [onStep, setOnStep] = useState(() => steps.isOpen());
   const screenList = useRef<HTMLDivElement | null>(null);
+  const [markBelow, setMarkBelow] = useState(false);
+  const markButton = useRef<HTMLButtonElement | null>(null);
   const { refresh } = notices;
 
   const openScreen = useCallback(() => {
@@ -133,7 +141,7 @@ export function NoticesProvider({ children }: { children: ReactNode }) {
 
   const screen = onStep && phoneFrame;
   return (
-    <NoticesContext.Provider value={{ notices, phoneFrame, screen, openScreen, closeScreen, viewChosen, screenList }}>
+    <NoticesContext.Provider value={{ notices, phoneFrame, screen, openScreen, closeScreen, viewChosen, screenList, markBelow, setMarkBelow, markButton }}>
       {children}
     </NoticesContext.Provider>
   );
@@ -252,14 +260,17 @@ function MarkAllRead({
   keepFocus,
   className,
   icon = true,
+  buttonRef,
 }: {
   keepFocus: RefObject<HTMLElement | null>;
   className: string;
   icon?: boolean;
+  buttonRef?: MutableRefObject<HTMLButtonElement | null>;
 }) {
   const { notices } = useNoticesShared();
   return (
     <button
+      ref={buttonRef}
       type="button"
       onClick={() => {
         notices.readAll();
@@ -325,9 +336,38 @@ function NoticeItems({
  *  the figure draws it, so it fits beside "notifications" at 360 px. After
  *  it the focus stays in the list. */
 export function NoticesBarEnd() {
-  const { notices, screenList } = useNoticesShared();
-  if (!notices.list || notices.list.unread === 0) return null;
-  return <MarkAllRead keepFocus={screenList} icon={false} className={NOTICES_BAR_BUTTON} />;
+  const { notices, screenList, markBelow, setMarkBelow, markButton } = useNoticesShared();
+  const end = useRef<HTMLSpanElement | null>(null);
+  const shows = !!notices.list && notices.list.unread > 0;
+  // Beside the heading while it fits there, measured: the room after the
+  // heading against the button's width, the same sum wherever the button
+  // stands (lib/noticesScreen.ts markAllReadFits). With the browser's text
+  // set large it does not, and the button stands under the bar.
+  useLayoutEffect(() => {
+    const bar = end.current?.parentElement;
+    const heading = bar?.querySelector('h1');
+    if (!shows || !bar || !heading) return;
+    const measure = () => {
+      const button = markButton.current;
+      if (!button) return;
+      const inner = bar.getBoundingClientRect().right - parseFloat(getComputedStyle(bar).paddingRight || '0');
+      setMarkBelow(!markAllReadFits(inner - heading.getBoundingClientRect().right, button.getBoundingClientRect().width));
+    };
+    measure();
+    const seen = new ResizeObserver(measure);
+    seen.observe(bar);
+    seen.observe(heading);
+    if (markButton.current) seen.observe(markButton.current);
+    return () => seen.disconnect();
+  }, [shows, markBelow, markButton, setMarkBelow]);
+  if (!shows) return null;
+  if (markBelow) return <span ref={end} className="ml-auto" />;
+  return (
+    <>
+      <span ref={end} className="hidden" />
+      <MarkAllRead keepFocus={screenList} icon={false} className={NOTICES_BAR_BUTTON} buttonRef={markButton} />
+    </>
+  );
 }
 
 /** mark all read in the screen's bar: the large quiet button, narrower at
@@ -339,9 +379,14 @@ export const NOTICES_BAR_BUTTON = `ml-auto shrink-0 ${BUTTON_LG_MD} !px-3 ${BUTT
  * 15.C6): the list across the page, under the screen's bar.
  */
 export function NoticesScreen() {
-  const { screenList } = useNoticesShared();
+  const { notices, screenList, markBelow, markButton } = useNoticesShared();
   return (
     <NoticesBoundary>
+      {markBelow && notices.list && notices.list.unread > 0 ? (
+        <div className="flex px-2 py-1 border-b border-chino-border">
+          <MarkAllRead keepFocus={screenList} icon={false} className={NOTICES_BAR_BUTTON} buttonRef={markButton} />
+        </div>
+      ) : null}
       <div ref={screenList} tabIndex={-1} className="focus:outline-none">
         <NoticeItems keepFocus={screenList} onLeave={() => undefined} className="border-b border-chino-border" />
       </div>

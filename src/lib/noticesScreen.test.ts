@@ -8,7 +8,7 @@
 // left - and look at what each step shows.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { COMPUTER_FRAME_FROM, PHONE_FRAME_QUERY, isNoticesStep, noticesAsScreen, noticesHistory, noticesStep, type NoticesHistory } from './noticesScreen.ts';
+import { MARK_GAP, markAllReadFits, COMPUTER_FRAME_FROM, PHONE_FRAME_QUERY, isNoticesStep, noticesAsScreen, noticesHistory, noticesStep, type NoticesHistory } from './noticesScreen.ts';
 import { SCREEN_BAR } from './phoneFrame.ts';
 
 interface Entry {
@@ -240,4 +240,17 @@ test("the step keeps the page's own state under its mark", () => {
   assert.equal(isNoticesStep({ 'chino:from-app': true }), false);
   assert.equal(isNoticesStep(null), false);
   assert.deepEqual(noticesStep(null), { 'chino:notifications': true });
+});
+
+test('15.C6: mark all read stands beside the heading while it fits there, measured, else under the bar', () => {
+  // At 360 with the text as set: 16 px left after the button (the shots).
+  assert.equal(markAllReadFits(135 + 16 + MARK_GAP, 135), true);
+  // At 320: the bar's gap exactly.
+  assert.equal(markAllReadFits(135 + MARK_GAP, 135), true);
+  assert.equal(markAllReadFits(135 + MARK_GAP - 0.4, 135), true);
+  // The text at 200 %: the button is twice as wide as the room.
+  assert.equal(markAllReadFits(120, 250), false);
+  assert.equal(markAllReadFits(135 + MARK_GAP - 1, 135), false);
+  // Overflowing already: no room at all.
+  assert.equal(markAllReadFits(-40, 135), false);
 });

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ChinoSidebar } from './ChinoSidebar';
 import { ChinoMobileNav } from './ChinoMobileNav';
 import { Header } from '../Header';
@@ -19,6 +19,7 @@ import { pathOfView } from '../../lib/viewAddress';
 import { AddonToaster } from '../addons/AddonActions';
 import { NoticesBarEnd, NoticesProvider, NoticesScreen, useNoticesShared } from '../NoticesBell';
 import { NOTIFICATION_WORDS } from '../../lib/notices';
+import { HELD_MEDIA_SELECTOR, holdMedia, pageHold, releaseMedia } from '../../lib/pageHold';
 
 /** A page inside the frame that is none of the rail's views or the tabs: an
  *  addon's page (docs/chino, addons in the apps, 19.5.3 and 19.5.4). `bar`
@@ -117,9 +118,20 @@ function Frame({ initialSearchQuery, initialSection, page }: ChinoAppProps) {
 
   // The page under the notifications' screen stays, out of reach: no
   // focus, nothing read out, until the screen closes.
+  // What played on it is paused, and played on from there when the screen
+  // closes; what was paused stays paused (lib/pageHold.ts). Zap's cards
+  // hold themselves, through the same hold.
   const mainRef = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    mainRef.current?.toggleAttribute('inert', onNotices);
+  useLayoutEffect(() => {
+    const main = mainRef.current;
+    main?.toggleAttribute('inert', onNotices);
+    if (!onNotices || !main) return;
+    const held = holdMedia(main.querySelectorAll<HTMLMediaElement>(HELD_MEDIA_SELECTOR));
+    pageHold.set(true);
+    return () => {
+      pageHold.set(false);
+      releaseMedia(held);
+    };
   }, [onNotices]);
 
   // While the notifications' screen shows, no view is current.

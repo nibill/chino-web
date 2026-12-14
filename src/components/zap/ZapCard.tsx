@@ -15,6 +15,8 @@ import { UNMUTE_CHIP } from '../../lib/playerMenus';
 import { ACTION_FOCUS, ICON_BUTTON, OFF_LOOK, actionLook, addToListName, watchlistPress } from '../../lib/titleActions';
 import { HLS_BASE_CONFIG, startOnFirstVariant } from '../../lib/hlsConfig';
 import { AMBIENT_COLUMNS, AMBIENT_ROWS, followClip } from '../../lib/zapAmbient';
+import { HOLDS_ITSELF, heldClock, pageHold, type HeldClock } from '../../lib/pageHold';
+import { zapHold } from '../../lib/zapHold';
 import type { KatalogItem } from '../../hooks/useItems';
 
 interface ZapCardProps {
@@ -231,6 +233,37 @@ export function ZapCard({
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
 
+  // Behind the notifications' screen the card is held (lib/pageHold.ts,
+  // lib/zapHold.ts): paused, and played on from there when the screen
+  // closes, with the sound as it was. Every start goes through it, so a
+  // card still tuning as the screen opens waits for it to close.
+  const setMutedRef = useRef(setMuted);
+  setMutedRef.current = setMuted;
+  const holdRef = useRef(
+    zapHold({
+      video: () => videoRef.current,
+      soundRefused: () => {
+        setMutedRef.current(true);
+        setUnmuteBlocked(true);
+      },
+    }),
+  );
+  const dwellClockRef = useRef<HeldClock | null>(null);
+  useEffect(() => {
+    const hold = holdRef.current;
+    const follow = (held: boolean) => {
+      if (held) {
+        hold.hold();
+        dwellClockRef.current?.hold();
+      } else {
+        dwellClockRef.current?.release();
+        hold.release();
+      }
+    };
+    follow(pageHold.held);
+    return pageHold.subscribe(follow);
+  }, []);
+
   // Build the master.m3u8 URL once we know the stream token. We used
   // to also wait on a segments-settled gate to avoid rebuilding hls.js
   // when /segments arrived late and shifted the midpoint, but in
@@ -299,10 +332,13 @@ export function ZapCard({
   // callback is read through a ref at cleanup time.
   useEffect(() => {
     if (!active) return undefined;
-    const startedAt = performance.now();
+    // The time behind the notifications' screen is not watching.
+    const clock = heldClock(() => performance.now(), pageHold.held);
+    dwellClockRef.current = clock;
     const startedItemId = item.id;
     return () => {
-      const elapsedMs = performance.now() - startedAt;
+      if (dwellClockRef.current === clock) dwellClockRef.current = null;
+      const elapsedMs = clock.elapsed();
       // StrictMode dev double-invokes effects: mount → cleanup →
       // mount. Without this floor, the synchronous cleanup would fire
       // onDwellEnd with elapsedMs ≈ 0, which the parent classifies as
@@ -349,15 +385,11 @@ export function ZapCard({
       v.textTracks.addEventListener('change', muteText);
       v.src = playUrl;
       v.muted = muted;
-      v.play().catch(() => {
-        // Autoplay-with-sound rejected. Fall back to muted and surface
-        // the "unmute" hint.
-        v.muted = true;
-        setMuted(true);
-        setUnmuteBlocked(true);
-        v.play().catch(() => undefined);
-      });
+      // Autoplay-with-sound rejected: muted, with the "unmute" hint
+      // (lib/zapHold.ts).
+      holdRef.current.start();
       return () => {
+        holdRef.current.reset();
         v.removeEventListener('loadedmetadata', seekIfNeeded);
         v.textTracks.removeEventListener('addtrack', muteText);
         v.textTracks.removeEventListener('change', muteText);
@@ -405,14 +437,11 @@ export function ZapCard({
     v.muted = muted;
     // Try autoplay with sound. On a sidebar-click entry the gesture
     // satisfies most browsers, but Safari/iOS sometimes still block
-    // — fall back to muted-with-banner so the video at least plays.
-    v.play().catch(() => {
-      v.muted = true;
-      setMuted(true);
-      setUnmuteBlocked(true);
-      v.play().catch(() => undefined);
-    });
+    // — fall back to muted-with-banner so the video at least plays
+    // (lib/zapHold.ts).
+    holdRef.current.start();
     return () => {
+      holdRef.current.reset();
       v.removeEventListener('loadedmetadata', seekIfNeeded);
       hls.destroy();
       hlsRef.current = null;
@@ -538,6 +567,7 @@ export function ZapCard({
       >
         <video
           ref={videoRef}
+          {...{ [HOLDS_ITSELF]: '' }}
           playsInline
           muted={muted}
           autoPlay={false}

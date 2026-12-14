@@ -115,3 +115,16 @@ export function browserNoticesHistory(): NoticesHistory {
   current ??= noticesHistory(window.history, () => window.location.pathname + window.location.search);
   return current;
 }
+
+/** The least room between the screen's heading and mark all read: the
+ *  bar's gap (SCREEN_BAR.bar, gap-2). */
+export const MARK_GAP = 8;
+
+/** Whether mark all read fits in the bar beside the heading: `room` is what
+ *  is left between the heading's end and the bar's inner edge, measured,
+ *  `width` the button's. Where it does not (the browser's text set large),
+ *  it stands on a line of its own under the bar, and the heading keeps the
+ *  bar whole. Half a pixel of rounding is let through. */
+export function markAllReadFits(room: number, width: number): boolean {
+  return room + 0.5 >= MARK_GAP + width;
+}

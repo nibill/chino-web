@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { RAIL_LOOK, RAIL_VIEWS, RAIL_WORDS, railLook } from './rail.ts';
+import { RAIL_LOOK, RAIL_RULE, RAIL_VIEWS, RAIL_WORDS, railLook } from './rail.ts';
 
 const rail = () => readFileSync(new URL('../components/chino/ChinoSidebar.tsx', import.meta.url), 'utf8');
 const classes = (look: string) => look.split(/\s+/);
@@ -23,13 +23,27 @@ test('2.C2: the rail is a navigation named "views"', () => {
   assert.match(rail(), /<nav\s+ref=\{navRef\}\s+aria-label=\{RAIL_WORDS\.rail\}/);
 });
 
-test('2.C2: the current view keeps its blue icon on the lighter square and gets a blue bar on its left edge', () => {
+test('2.C2: the current view has its icon in blue and a blue bar on the rail\'s rule, and no lighter square of its own', () => {
   const current = classes(railLook(true));
-  for (const c of ['bg-chino-surface', 'text-chino-accent', 'relative', 'before:absolute', 'before:left-0', 'before:inset-y-0', 'before:w-0.5', 'before:bg-chino-accent']) {
+  for (const c of ['text-chino-accent', 'relative', 'before:absolute', 'before:-right-4', 'before:inset-y-0', 'before:w-0.5', 'before:bg-chino-accent']) {
     assert.ok(current.includes(c), c);
   }
+  // The lighter square is the pointer's: at rest the current view has none,
+  // and its bar is no longer inside the square's left edge.
+  assert.ok(!current.includes('bg-chino-surface'));
+  assert.ok(current.includes('hover:bg-chino-surface'));
+  assert.ok(classes(railLook(false)).includes('hover:bg-chino-surface'));
+  assert.ok(!current.some((c) => /^before:(left|-left)-/.test(c)));
   for (const c of classes(railLook(false))) assert.doesNotMatch(c, /accent/, c);
   const source = rail();
+  // The rule is the rail's last pixel and no border: the column is the
+  // rail's whole 80, so the bar, 16 right of a 48 square that starts at 16,
+  // lies over the rule (78 to 80).
+  assert.equal(RAIL_RULE, 'shadow-[inset_-1px_0_0_theme(colors.chino.border)]');
+  assert.match(source, /<aside className=\{`w-20 bg-chino-bg \$\{RAIL_RULE\} flex-col h-full hidden md:flex`\}>/);
+  assert.doesNotMatch(source, /<aside[^>]*border-r/);
+  assert.match(source, /className="flex-1 min-h-0 overflow-y-auto px-4 pt-4 /);
+  assert.match(source, /<div className="shrink-0 p-4">/);
   // The views and settings alike; told to screen readers as the current page.
   assert.match(source, /className=\{`\$\{cellBase\} \$\{railLook\(isActive\)\}`\}/);
   assert.match(source, /className=\{`\$\{cellBase\} \$\{railLook\(activeSection === 'settings'\)\}`\}/);

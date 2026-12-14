@@ -1,6 +1,6 @@
 import { useEffect, useRef, type MouseEvent as ReactMouseEvent } from 'react';
 import { Home, Film, Tv, Settings, Zap, Bookmark, ChevronRight, type LucideIcon } from 'lucide-react';
-import { RAIL_LOOK, RAIL_VIEWS, RAIL_WORDS, railLook } from '../../lib/rail';
+import { RAIL_LOOK, RAIL_RULE, RAIL_VIEWS, RAIL_WORDS, railLook } from '../../lib/rail';
 import { VIEW_PATHS, followsInApp, type View } from '../../lib/viewAddress';
 import { toApp } from '../../lib/basepath';
 
@@ -66,7 +66,7 @@ export function ChinoSidebar({ activeSection, onSectionChange }: ChinoSidebarPro
   }, [activeSection]);
 
   return (
-    <aside className="w-20 bg-chino-bg border-r border-chino-border flex-col h-full hidden md:flex">
+    <aside className={`w-20 bg-chino-bg ${RAIL_RULE} flex-col h-full hidden md:flex`}>
       {/* Logo cell mirrors the header's height (its 64 px under the
           status bar's inset, --chino-header) so the icon and the search
           bar sit on the same baseline; border-b separates it from the

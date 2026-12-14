@@ -2,8 +2,9 @@
 // change 2.C2): the five views as icons alone, settings at its foot, the
 // mark ">c" at its top. Their names, lowercase, are their tooltips and what a
 // screen reader says (2.8); the rail is a navigation named "views"; the
-// current view keeps its blue icon on the lighter square and gets a blue bar
-// on the square's left edge, so it never shows by colour alone.
+// current view has its icon in blue and a blue bar on the rail's rule, the
+// line between the rail and the page, so it never shows by colour alone. The
+// lighter square means the pointer rests on an item, and nothing else.
 //
 // Pure: rail.test.ts runs it under node --test.
 
@@ -27,15 +28,21 @@ export const RAIL_WORDS = {
   mark: 'chino, home',
 } as const;
 
-/** The look of an item, current or not: the current one's icon blue on the
- *  lighter square, with a blue bar on the square's left edge. */
+/** The look of an item, current or not: the current one's icon blue, with a
+ *  blue bar over the rail's rule, 16 right of the item's square (the rule is
+ *  the rail's last pixel, RAIL_RULE). The lighter square is the pointer's. */
 export const RAIL_LOOK = {
-  current: 'relative bg-chino-surface text-chino-accent before:absolute before:left-0 before:inset-y-0 before:w-0.5 before:bg-chino-accent',
+  current: 'relative text-chino-accent hover:bg-chino-surface before:absolute before:-right-4 before:inset-y-0 before:w-0.5 before:bg-chino-accent',
   other: 'text-chino-muted hover:bg-chino-surface hover:text-white',
   /** The mark: the design system's chevron in blue, and the c of chino. */
   chevron: 'w-4 h-4 text-chino-accent',
   c: 'font-mono font-bold text-lg leading-none text-chino-text',
 } as const;
+
+/** The rule between the rail and the page: the rail's last pixel, drawn as
+ *  an inset shadow, not as a border, so the column is the rail's whole 80, an
+ *  item has 16 on either side, and the current view's bar can lie over it. */
+export const RAIL_RULE = 'shadow-[inset_-1px_0_0_theme(colors.chino.border)]';
 
 /** An item's look, by whether it is the current view. */
 export function railLook(current: boolean): string {

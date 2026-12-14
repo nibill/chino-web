@@ -78,12 +78,19 @@ export const WATCHLIST_WORDS = {
   cancel: 'cancel',
 } as const;
 
+/** A touch target of 48 px at least (2.1: everything that can be touched
+ *  answers on 48 dp), drawn by nothing: an ::after centred on the control,
+ *  as the dialog's close button has it. The control must be `relative`. */
+export const HIT_48 =
+  "after:absolute after:content-[''] after:min-w-full after:w-12 after:h-12 after:left-1/2 after:top-1/2 after:-translate-x-1/2 after:-translate-y-1/2";
+
 /** The shape of the design system's button at its large size on a phone,
  *  42 px high, and at its medium size from a computer's width on, 34 px:
  *  square, its words in the mono face. Its look is BUTTON_LOOK's
  *  (addons/AddonParts.tsx). */
 export const BUTTON_LG_MD =
-  'relative inline-flex items-center justify-center gap-2 h-[2.625rem] md:h-[2.125rem] px-6 md:px-4 border font-mono font-semibold text-sm md:text-[0.8125rem] whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-chino-cyan aria-busy:cursor-progress';
+  'relative inline-flex items-center justify-center gap-2 h-[2.625rem] md:h-[2.125rem] px-6 md:px-4 border font-mono font-semibold text-sm md:text-[0.8125rem] whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-chino-cyan aria-busy:cursor-progress ' +
+  HIT_48;
 
 /** The design system's dialog: its close button, for screen readers. */
 export const DIALOG_WORDS = {

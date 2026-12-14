@@ -2,7 +2,8 @@ import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { toasts, type Question, type Toasts } from '../../lib/contributionActions';
 import { Dialog } from '../Dialog';
-import { BUTTON_LOOK, BUTTON_SHAPE } from './AddonParts';
+import { BUTTON_LOOK } from './AddonParts';
+import { BUTTON_LG_MD } from '../../lib/chromeWords';
 
 // What an addon's action shows around it (docs/chino, addons in the apps,
 // 19.7): the design system's dialog that asks first, where the addon
@@ -41,10 +42,10 @@ export function AddonQuestion({
       onCancel={onCancel}
       footer={
         <>
-          <button type="button" onClick={onCancel} className={`${BUTTON_SHAPE} ${BUTTON_LOOK.quiet}`}>
+          <button type="button" onClick={onCancel} className={`${BUTTON_LG_MD} ${BUTTON_LOOK.quiet}`}>
             {question.cancel}
           </button>
-          <button type="button" onClick={onConfirm} className={`${BUTTON_SHAPE} ${BUTTON_LOOK[question.look]}`}>
+          <button type="button" onClick={onConfirm} className={`${BUTTON_LG_MD} ${BUTTON_LOOK[question.look]}`}>
             {question.confirm}
           </button>
         </>

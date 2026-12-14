@@ -4,6 +4,7 @@ import { Check, Loader2, Plus, X } from 'lucide-react';
 import { useWatchlists, useMemberships, toggleMembership } from '../hooks/useWatchlists';
 import { MENU_HEADER } from '../lib/playerMenus';
 import { LIST_PICKER, LIST_PICKER_CHROME } from '../lib/titleActions';
+import { CREATE_WORDS, listFailure, problemText } from '../lib/watchlistCreate';
 
 interface AddToListPickerProps {
   itemId: string;
@@ -92,7 +93,7 @@ export function AddToListPicker({ itemId, onClose, align = 'down', alignX = 'rig
     if (!token) return;
     const name = newName.trim();
     if (!name) {
-      setErr('Enter a name');
+      setErr(CREATE_WORDS.noName);
       return;
     }
     setBusy(true);
@@ -103,7 +104,7 @@ export function AddToListPicker({ itemId, onClose, align = 'down', alignX = 'rig
       setNewName('');
       setCreating(false);
     } catch (e) {
-      setErr((e as Error).message || 'Could not create list');
+      setErr(problemText(listFailure(e, 'create', name)));
     } finally {
       setBusy(false);
     }

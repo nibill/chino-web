@@ -16,8 +16,9 @@ import { LoadingState } from '../LoadingState';
 import { CouldntLoad } from '../CouldntLoad';
 import { couldntLoad } from '../../lib/loadFailure';
 import { BUTTON_LG_MD, PAGE_HEADING, PART_HEADING, WATCHLIST_WORDS } from '../../lib/chromeWords';
-import { BUTTON_LOOK } from '../addons/AddonParts';
+import { BUTTON_LOOK, NothingYetWith } from '../addons/AddonParts';
 import { CreateListDialog } from '../CreateListDialog';
+import { CREATE_WORDS, listFailure, ownListEmpty, problemText } from '../../lib/watchlistCreate';
 import {
   useWatchlists,
   getWatchlist,
@@ -41,6 +42,7 @@ import {
   type KindRowsLoader,
 } from '../../lib/watchlistKinds';
 import type { ItemDetail } from '../../hooks/useItem';
+import { SCREEN_BAR } from '../../lib/phoneFrame';
 
 /**
  * The Watchlist HUB — the cross-client lists surface. A vertical stack
@@ -249,10 +251,12 @@ function WatchlistShelf({ list, onOpen }: ShelfProps) {
         <LoadingState />
       ) : error ? (
         <CouldntLoad title={couldntLoad('this list')} error={error} onRetry={retry} />
-      ) : (
+      ) : list.isDefault ? (
         <p className="text-sm text-chino-muted">
           Save titles with the + button on any movie or show.
         </p>
+      ) : (
+        <NothingYetWith {...ownListEmpty(list.name)} small />
       )}
     </div>
   );
@@ -287,7 +291,9 @@ function WatchlistKindShelf({ list, onOpen }: ShelfProps) {
           {`${list.name} · ${list.itemCount}`}
         </button>
       </div>
-      {empty ? (
+      {empty && !list.isDefault ? (
+        <NothingYetWith {...ownListEmpty(list.name)} small />
+      ) : empty ? (
         <p className="text-sm text-chino-muted">Save titles with the + button on any movie or show.</p>
       ) : (
         KINDS.map(({ kind, label }) => {
@@ -407,7 +413,7 @@ function WatchlistMoreView({ list, split, onBack, rename, remove }: MoreViewProp
   const submitRename = async () => {
     const name = renameValue.trim();
     if (!name) {
-      setFormErr('Enter a name');
+      setFormErr(CREATE_WORDS.noName);
       return;
     }
     setBusy(true);
@@ -416,7 +422,7 @@ function WatchlistMoreView({ list, split, onBack, rename, remove }: MoreViewProp
       await rename(list.id, name);
       setRenaming(false);
     } catch (e) {
-      setFormErr((e as Error).message || 'Could not rename list');
+      setFormErr(problemText(listFailure(e, 'rename', name)));
     } finally {
       setBusy(false);
     }
@@ -430,13 +436,15 @@ function WatchlistMoreView({ list, split, onBack, rename, remove }: MoreViewProp
       await remove(list.id);
       onBack();
     } catch (e) {
-      setFormErr((e as Error).message || 'Could not delete list');
+      setFormErr(problemText(listFailure(e, 'delete')));
     } finally {
       setBusy(false);
     }
   };
 
-  const emptyList = (
+  const emptyList = !list.isDefault ? (
+    <NothingYetWith {...ownListEmpty(list.name)} />
+  ) : (
     <div className="text-chino-muted py-12 text-center">
       <Bookmark className="w-10 h-10 mx-auto mb-3 opacity-40" />
       <p>This list is empty.</p>
@@ -451,8 +459,8 @@ function WatchlistMoreView({ list, split, onBack, rename, remove }: MoreViewProp
         <button
           onClick={onBack}
           className="p-2 text-chino-muted hover:bg-chino-surface hover:text-white"
-          title="Back to Watchlist"
-          aria-label="Back to Watchlist"
+          title={SCREEN_BAR.back}
+          aria-label={SCREEN_BAR.back}
         >
           <ArrowLeft className="w-5 h-5" />
         </button>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from 'react-oidc-context';
 import { HttpError } from '../lib/loadFailure';
+import { listError } from '../lib/watchlistCreate';
 
 /**
  * Multiple named watchlists — the lists-aware layer that sits on top of
@@ -136,30 +137,6 @@ export async function getMemberships(
   if (!r.ok) throw new HttpError(r.status, 'memberships');
   const j = (await r.json()) as { memberships: Record<string, string[]> };
   return j.memberships ?? {};
-}
-
-// Surfaces the server's error message ("name exists", "too many lists",
-// "cannot delete default") so the UI can say what it means: chino-api writes
-// them as plain text, a JSON body's error or message is read too. Falls back
-// to a generic status-coded message when the body says nothing.
-async function listError(r: Response): Promise<Error> {
-  let msg = `request failed (${r.status})`;
-  try {
-    const text = (await r.text()).trim();
-    let said = text;
-    try {
-      const j = JSON.parse(text) as { error?: string; message?: string };
-      said = (j && typeof j === 'object' ? j.error || j.message : '') || '';
-    } catch {
-      // plain text, as chino-api writes it
-    }
-    if (said && said.length <= 200) msg = said;
-  } catch {
-    // no body — keep the status-coded fallback
-  }
-  const err = new Error(msg) as Error & { status?: number };
-  err.status = r.status;
-  return err;
 }
 
 // ---------------------------------------------------------------------------

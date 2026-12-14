@@ -41,17 +41,81 @@ export function nameProblem(typed: string, lists: readonly { name: string }[]): 
   return same ? { field: nameTaken(same.name) } : null;
 }
 
+/** What a list's save says when it failed, by what was asked (8.7.4,
+ *  8.11). Deleting has no sentence of its own in 8.7.4; it says it as
+ *  creating and renaming do. */
+export const LIST_FAILED = {
+  create: "Couldn't create the list.",
+  rename: "Couldn't rename the list.",
+  delete: "Couldn't delete the list.",
+} as const;
+
+export type ListAction = keyof typeof LIST_FAILED;
+
+/** The short answers chino-api gives for a list it won't take
+ *  (internal/http/watchlists.go): the only words of an answer the app
+ *  keeps, and only as a code, never to show. */
+const LIST_CODES = ['name exists', 'too many lists'] as const;
+
 /**
- * What the dialog says when the server refused the list or couldn't make it.
- * chino-api answers 409 with "name exists" for a name the account already
- * has - a list made on another device since - and with "too many lists" at
- * the account's limit; anything else couldn't create the list, with the
- * cause's sentence.
+ * The error a list request's failed answer becomes: its status, and as its
+ * message one of chino-api's known codes or "request failed (status)".
+ * The answer's body is never kept beyond the code - a proxy's error page or
+ * any other text must not reach the screen.
  */
-export function createFailure(error: unknown, typed: string): CreateProblem {
+export async function listError(r: Response): Promise<Error & { status: number }> {
+  let code = '';
+  try {
+    const text = (await r.text()).trim().toLowerCase();
+    let said = text;
+    try {
+      const j = JSON.parse(text) as { error?: unknown; message?: unknown } | null;
+      said = j && typeof j === 'object' ? String(j.error ?? j.message ?? '') : '';
+    } catch {
+      // plain text, as chino-api writes it
+    }
+    code = LIST_CODES.find((c) => c === said.trim()) ?? '';
+  } catch {
+    // no body: the status says it
+  }
+  const err = new Error(code || `request failed (${r.status})`) as Error & { status: number };
+  err.status = r.status;
+  return err;
+}
+
+/**
+ * What the app says when the server refused a list's save or couldn't make
+ * it (8.7.4). chino-api answers 409 with "name exists" for a name the
+ * account already has - a list made on another device since - and with
+ * "too many lists" at the account's limit; anything else couldn't create,
+ * rename or delete the list, with the cause's sentence of chapter 17. The
+ * error's own words are never shown.
+ */
+export function listFailure(error: unknown, action: ListAction, typed = ''): CreateProblem {
   const status = (error as { status?: unknown } | null)?.status;
   const said = error instanceof Error ? error.message.trim().toLowerCase() : '';
-  if (status === 409 && said === 'name exists') return { field: nameTaken(listName(typed)) };
-  if (status === 409 && said === 'too many lists') return { banner: CREATE_WORDS.tooMany };
-  return { banner: `${CREATE_WORDS.failed} ${failureReason(caseOf(error, 'list'))}` };
+  if (action !== 'delete' && status === 409 && said === 'name exists') return { field: nameTaken(listName(typed)) };
+  if (action === 'create' && status === 409 && said === 'too many lists') return { banner: CREATE_WORDS.tooMany };
+  const reason = failureReason(caseOf(error, 'list'));
+  return { banner: reason ? `${LIST_FAILED[action]} ${reason}` : LIST_FAILED[action] };
+}
+
+/** The create dialog's answer to a failed create (listFailure). */
+export function createFailure(error: unknown, typed: string): CreateProblem {
+  return listFailure(error, 'create', typed);
+}
+
+/** The one line a place without a field and a banner of its own shows. */
+export function problemText(problem: CreateProblem): string {
+  return 'field' in problem ? problem.field : problem.banner;
+}
+
+/** A list of the person's own with nothing in it (8.10): its title, the
+ *  list's name with its capitals, and where titles come from. The
+ *  Watchlist's own empty states are not these. */
+export function ownListEmpty(name: string): { title: string; sentence: string } {
+  return {
+    title: `nothing in ${name} yet`,
+    sentence: "Add titles with the arrow beside the bookmark on a title's page.",
+  };
 }

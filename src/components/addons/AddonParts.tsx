@@ -604,12 +604,12 @@ export function Snake({ size: shown = '0.875rem' }: { size?: string } = {}) {
 
 /** The design system's empty-state illustrations, of the nothing-yet kind
  *  and of the error kind. */
-function Illustration({ kind }: { kind: 'empty' | 'error' }) {
+function Illustration({ kind, small = false }: { kind: 'empty' | 'error'; small?: boolean }) {
   const frame = '#646C7A';
   const soft = '#2A3142';
   const accent = kind === 'error' ? '#F85149' : '#58A6FF';
   return (
-    <svg viewBox="0 0 160 120" fill="none" strokeWidth={1.5} strokeLinecap="square" aria-hidden focusable={false} className="w-40 h-auto mb-4">
+    <svg viewBox="0 0 160 120" fill="none" strokeWidth={1.5} strokeLinecap="square" aria-hidden focusable={false} className={`${small ? 'w-24 mb-2' : 'w-40 mb-4'} h-auto`}>
       <rect x="24.75" y="18.75" width="110.5" height="82.5" stroke={frame} />
       <path d="M24.75 30.75 H135.25" stroke={frame} />
       <path d="M31 24.75 H35 M39 24.75 H43 M47 24.75 H51" stroke={soft} />
@@ -630,13 +630,37 @@ function Illustration({ kind }: { kind: 'empty' | 'error' }) {
   );
 }
 
-function StateBlock({ kind, title, children }: { kind: 'empty' | 'error'; title: string; children?: ReactNode }) {
+function StateBlock({
+  kind,
+  title,
+  small = false,
+  level = 2,
+  children,
+}: {
+  kind: 'empty' | 'error';
+  title: string;
+  small?: boolean;
+  level?: 2 | 3;
+  children?: ReactNode;
+}) {
+  const Heading = level === 3 ? 'h3' : 'h2';
   return (
-    <div className="py-16 px-4 flex flex-col items-center text-center">
-      <Illustration kind={kind} />
-      <h2 className="font-mono text-xl font-semibold text-chino-fg">{title}</h2>
+    <div className={`${small ? 'py-6' : 'py-16'} px-4 flex flex-col items-center text-center`}>
+      <Illustration kind={kind} small={small} />
+      <Heading className={`font-mono font-semibold text-chino-fg ${small ? 'text-base' : 'text-xl'}`}>{title}</Heading>
       {children}
     </div>
+  );
+}
+
+/** The design system's empty state of the nothing-yet kind with its
+ *  sentence: at its usual size, or at its small size in place of a row's
+ *  cards (docs/chino, watchlist 8.10). */
+export function NothingYetWith({ title, sentence, small = false }: { title: string; sentence: string; small?: boolean }) {
+  return (
+    <StateBlock kind="empty" title={title} small={small} level={small ? 3 : 2}>
+      <p className="mt-2 max-w-[46ch] text-sm text-chino-muted">{sentence}</p>
+    </StateBlock>
   );
 }
 

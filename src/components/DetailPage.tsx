@@ -41,6 +41,7 @@ import { sectionTitleId } from '../lib/titleSections';
 import { CouldntLoadPage, StatusPage } from './StatusPage';
 import { CouldntLoad } from './CouldntLoad';
 import { couldntLoad, removedTitle } from '../lib/loadFailure';
+import { SCREEN_BAR } from '../lib/phoneFrame';
 
 interface DetailPageProps {
   itemId: string;
@@ -243,7 +244,8 @@ export function DetailPage({ itemId }: DetailPageProps) {
         <button
           onClick={() => { if (window.history.length > 1) window.history.back(); else window.location.assign(toApp('/')); }}
           className="absolute top-[calc(1rem+var(--chino-safe-top))] left-4 p-2 bg-black/50 hover:bg-black/70 transition-colors"
-          title="Back"
+          title={SCREEN_BAR.back}
+          aria-label={SCREEN_BAR.back}
         >
           <ArrowLeft className="w-5 h-5" />
         </button>

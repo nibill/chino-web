@@ -21,6 +21,7 @@ import {
   SELECT_LOOK,
   SETTINGS_LABELS,
   BUTTON_LG_MD,
+  HIT_48,
   DIALOG_WORDS,
   SEE_ALL,
   SEE_ALL_LOOK,
@@ -318,4 +319,50 @@ test("16.C4: the countdown is the design system's select, \"Countdown\", 1 s to 
   assert.ok(classes(SELECT_LOOK.chevron).includes('text-chino-accent'));
   assert.match(page, /<select\s+id=\{id\}[\s\S]*?className=\{SELECT_LOOK\.control\}/);
   assert.match(page, /<span id=\{hintId\} className="text-xs text-chino-dim leading-relaxed">\s*\{hint\}/);
+});
+
+test("2.1: the dialogs' buttons and create list answer on 48 px - drawn 42 on a phone, the rest an ::after centred on them", () => {
+  const shape = classes(BUTTON_LG_MD);
+  // Drawn: 42 px on a phone, 34 px from a computer's width on.
+  for (const c of ['relative', 'h-[2.625rem]', 'md:h-[2.125rem]']) assert.ok(shape.includes(c), c);
+  // Touched: 48 x 48 at least (Tailwind's 12 = 3rem = 48 px), never
+  // narrower than the button, centred on it.
+  for (const c of ["after:content-['']", 'after:absolute', 'after:w-12', 'after:h-12', 'after:min-w-full', 'after:left-1/2', 'after:top-1/2', 'after:-translate-x-1/2', 'after:-translate-y-1/2']) {
+    assert.ok(shape.includes(c), c);
+  }
+  assert.ok(BUTTON_LG_MD.endsWith(HIT_48));
+  // The same height of button in every dialog: create list's and the
+  // addon's question.
+  assert.match(source('CreateListDialog.tsx'), /\$\{BUTTON_LG_MD\} \$\{BUTTON_LOOK\.quiet\}[\s\S]*\$\{BUTTON_LG_MD\} \$\{BUTTON_LOOK\.primary\}/);
+  const question = source('addons/AddonActions.tsx');
+  assert.match(question, /\$\{BUTTON_LG_MD\} \$\{BUTTON_LOOK\.quiet\}[\s\S]*\$\{BUTTON_LG_MD\} \$\{BUTTON_LOOK\[question\.look\]\}/);
+  assert.doesNotMatch(question, /BUTTON_SHAPE/);
+  assert.match(source('sections/WatchlistSection.tsx'), /\$\{BUTTON_LG_MD\} \$\{BUTTON_LOOK\.default\}/);
+});
+
+test('8.7.4: renaming, deleting and the picker\'s create say the spec\'s sentences - never the error\'s own message', () => {
+  const hub = source('sections/WatchlistSection.tsx');
+  assert.match(hub, /setFormErr\(problemText\(listFailure\(e, 'rename', name\)\)\)/);
+  assert.match(hub, /setFormErr\(problemText\(listFailure\(e, 'delete'\)\)\)/);
+  const picker = source('AddToListPicker.tsx');
+  assert.match(picker, /setErr\(problemText\(listFailure\(e, 'create', name\)\)\)/);
+  for (const file of [hub, picker]) {
+    assert.doesNotMatch(file, /\(e as Error\)\.message|Enter a name|Could not (rename|delete|create) list/);
+  }
+  // The answer's body is read in one place, and kept as a code alone.
+  assert.match(readFileSync(new URL('../hooks/useWatchlists.ts', import.meta.url), 'utf8'), /import \{ listError \} from '\.\.\/lib\/watchlistCreate';/);
+});
+
+test("8.10: a list of the person's own with nothing in it shows the design system's empty state - in its row at the small size, opened at the usual size", () => {
+  const hub = source('sections/WatchlistSection.tsx');
+  assert.equal(hub.match(/<NothingYetWith \{\.\.\.ownListEmpty\(list\.name\)\} small \/>/g)?.length, 2);
+  assert.match(hub, /const emptyList = !list\.isDefault \? \(\s*<NothingYetWith \{\.\.\.ownListEmpty\(list\.name\)\} \/>/);
+});
+
+test('one name for the back arrow on every screen: "back" (watchlist 8.11, browse 5)', () => {
+  for (const file of ['DetailPage.tsx', 'PersonPage.tsx', 'ProfilePage.tsx', 'PlayerPage.tsx', 'sections/WatchlistSection.tsx', 'chino/ScreenBar.tsx']) {
+    const text = source(file);
+    assert.match(text, /aria-label=\{SCREEN_BAR\.back\}/, file);
+    assert.doesNotMatch(text, /(title|aria-label)="Back( to Watchlist)?"/, file);
+  }
 });

@@ -9,6 +9,7 @@ import { usePerson, type PersonDetail } from '../hooks/usePeople';
 import { toApp } from '../lib/basepath';
 import { formatRoles } from '../lib/credits';
 import { ageInYears, formatCatalogDate, todayCatalogDate } from '../lib/people';
+import { SCREEN_BAR } from '../lib/phoneFrame';
 
 interface PersonPageProps {
   personId: string;
@@ -223,7 +224,8 @@ function BackButton() {
         else window.location.assign(toApp('/'));
       }}
       className="absolute top-[calc(1rem+var(--chino-safe-top))] left-4 p-2 bg-black/50 hover:bg-black/70 transition-colors z-10"
-      title="Back"
+      title={SCREEN_BAR.back}
+      aria-label={SCREEN_BAR.back}
     >
       <ArrowLeft className="w-5 h-5" />
     </button>

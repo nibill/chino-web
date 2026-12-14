@@ -130,6 +130,7 @@ import { BugReportDialog } from './BugReportDialog';
 import { feedbackAvailable } from '../lib/runtimeConfig';
 import { CouldntLoadPage, StatusPage } from './StatusPage';
 import { LOADING_NAME, PLAYER_STATUS, switchingTo } from '../lib/playerStatus';
+import { SCREEN_BAR } from '../lib/phoneFrame';
 
 interface Subtitle {
   id: string;
@@ -4308,7 +4309,8 @@ export function PlayerPage({ itemId, extra }: PlayerPageProps) {
             // (goBack).
             onClick={goBack}
             className={`p-2 ${PICTURE_BUTTON}`}
-            title="Back"
+            title={SCREEN_BAR.back}
+            aria-label={SCREEN_BAR.back}
           >
             <ArrowLeft className="w-5 h-5" />
           </button>

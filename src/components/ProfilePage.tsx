@@ -12,6 +12,7 @@ import { forgetContributions } from '../hooks/useContributions';
 import { useWatchHistory, type WatchHistoryEntry } from '../hooks/useWatchHistory';
 import { toApp } from '../lib/basepath';
 import { episodeCode } from '../lib/episodeFiles';
+import { SCREEN_BAR } from '../lib/phoneFrame';
 
 /**
  * The account page at /me (docs/chino, words: "account", not "profile"). Shows the signed-in user's name + email (from
@@ -126,7 +127,8 @@ export function ProfilePage() {
           <button
             onClick={() => { if (window.history.length > 1) window.history.back(); else window.location.assign(toApp('/')); }}
             className="p-2 bg-black/50 hover:bg-black/70 transition-colors"
-            title="Back"
+            title={SCREEN_BAR.back}
+            aria-label={SCREEN_BAR.back}
           >
             <ArrowLeft className="w-5 h-5" />
           </button>

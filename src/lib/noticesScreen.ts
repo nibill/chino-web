@@ -1,23 +1,31 @@
 // Where the notifications show (docs/chino, notifications 15.3, 15.4; 15.C6):
-// on a computer the panel under the bell, over the page; on a phone - a
-// screen whose short side is 600 px or less, held either way - a screen of
-// its own, with the back arrow and "notifications" in place of the bar, mark
-// all read at its right, and the web's tabs.
+// where the web shows the phone's frame - the tabs at the foot, below 768 px
+// wide, as the frame and settings' screen bar decide it (2.4.1; 2.C4 not
+// built) - a screen of its own, with the back arrow, "notifications" and
+// mark all read in place of the bar, and the web's tabs; where it shows the
+// computer's frame, the panel under the bell. The window decides, as it
+// decides the frame.
 //
 // The spec gives the screen no address of its own, so it is a step in the
-// browser's history at the page's address: opening it adds the step, and
-// back - the screen's arrow or the browser's - takes it away and leaves the
-// page as it was. A reload or forward onto that step shows the screen again.
+// browser's history at the page's address, always pushed on top of its
+// page's own step. Closing it is always one step back, which lands on the
+// page as it was; forward, a reload or a way back from another page onto the
+// step shows the screen again. The page under the screen stays as it is:
+// a step that only adds or takes away the screen mounts nothing again.
 //
-// Pure: noticesScreen.test.ts runs it under node --test.
+// Pure: noticesScreen.test.ts drives it on a history like the browser's.
 
-/** The longest short side a phone's screen has, in CSS px (15.C6). */
-export const PHONE_SHORT_SIDE = 600;
+/** The width from which the web shows the computer's frame, in CSS px: the
+ *  frame's `md` (tailwind), where the tabs give way to the rail. */
+export const COMPUTER_FRAME_FROM = 768;
 
-/** Whether the notifications are a screen of their own on a screen this
- *  size, held either way; else the panel under the bell. */
-export function noticesAsScreen(width: number, height: number): boolean {
-  return Math.min(width, height) <= PHONE_SHORT_SIDE;
+/** The media query of the phone's frame. */
+export const PHONE_FRAME_QUERY = `(max-width: ${COMPUTER_FRAME_FROM - 1}px)`;
+
+/** Whether the notifications are a screen of their own in a window this
+ *  wide: where the web shows the phone's frame; else the panel. */
+export function noticesAsScreen(windowWidth: number): boolean {
+  return windowWidth < COMPUTER_FRAME_FROM;
 }
 
 /** The mark the screen's step in the history carries. */
@@ -34,9 +42,76 @@ export function isNoticesStep(state: unknown): boolean {
   return !!state && typeof state === 'object' && (state as Record<string, unknown>)[NOTICES_STEP] === true;
 }
 
-/** The page's own state, without the screen's mark. */
-export function withoutNoticesStep(state: unknown): unknown {
-  if (!isNoticesStep(state)) return state;
-  const { [NOTICES_STEP]: _mark, ...own } = state as Record<string, unknown>;
-  return own;
+/** What of the browser's history the screen uses. */
+export interface StepHistory {
+  readonly state: unknown;
+  pushState(state: unknown, unused: string): void;
+  back(): void;
+}
+
+/** The screen's steps in one document's history. */
+export interface NoticesHistory {
+  /** Whether the step shown is the screen's. */
+  isOpen(): boolean;
+  /** Opens the screen: its step, on top of the page's. Never two. */
+  open(): void;
+  /** Closes it: one step back, to the page's own step. */
+  close(): void;
+  /**
+   * A view was chosen (a tab, the rail). `samePlace`: it is the view at the
+   * address shown, so nothing is pushed for it. With the screen open, the
+   * same view closes the screen - one step back - and another view is
+   * pushed on top of the screen's step, so back comes to the screen again.
+   * `push` pushes the view's own step.
+   */
+  viewChosen(samePlace: boolean, push: () => void): void;
+  /** A step back or forward came: true where only the screen came or went,
+   *  at the same address, so the page under it is to stay as it is. Called
+   *  once for each popstate, by whoever mounts the pages (App). */
+  popped(): boolean;
+}
+
+/**
+ * The screen's steps over a history and the address shown (`where`: the
+ * path and the query). One for each document: a reload, or a page load onto
+ * the step, makes a new one.
+ */
+export function noticesHistory(history: StepHistory, where: () => string): NoticesHistory {
+  let shown = { at: where(), step: isNoticesStep(history.state) };
+  const note = () => {
+    shown = { at: where(), step: isNoticesStep(history.state) };
+  };
+  const self: NoticesHistory = {
+    isOpen: () => isNoticesStep(history.state),
+    open() {
+      if (isNoticesStep(history.state)) return;
+      history.pushState(noticesStep(history.state), '');
+      note();
+    },
+    close() {
+      if (isNoticesStep(history.state)) history.back();
+    },
+    viewChosen(samePlace, push) {
+      if (samePlace) {
+        self.close();
+        return;
+      }
+      push();
+      note();
+    },
+    popped() {
+      const was = shown;
+      note();
+      return was.at === shown.at && was.step !== shown.step;
+    },
+  };
+  return self;
+}
+
+let current: NoticesHistory | null = null;
+
+/** This document's screen steps, over the browser's history. */
+export function browserNoticesHistory(): NoticesHistory {
+  current ??= noticesHistory(window.history, () => window.location.pathname + window.location.search);
+  return current;
 }

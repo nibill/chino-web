@@ -12,6 +12,7 @@ import { DetailPage } from '../src/components/DetailPage';
 import { AddonPageRoute } from '../src/components/addons/AddonPage';
 import { addonPageRoute } from '../src/lib/addonPages';
 import { viewOfPath } from '../src/lib/viewAddress';
+import { browserNoticesHistory } from '../src/lib/noticesScreen';
 
 // The harness's page: one template at a time, in the place a slot will put
 // it, as the app draws it - read through the app's own hooks, from the list
@@ -253,7 +254,11 @@ function AppPage() {
 function Routed() {
   const [pops, setPops] = useState(0);
   useEffect(() => {
-    const onPop = () => setPops((n) => n + 1);
+    const onPop = () => {
+      // Only the notifications' screen came or went: the page stays.
+      if (browserNoticesHistory().popped()) return;
+      setPops((n) => n + 1);
+    };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);

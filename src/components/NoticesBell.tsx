@@ -1,12 +1,12 @@
-import { Component, createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Component, createContext, useCallback, useContext, useEffect, useRef, useState, type MutableRefObject, type ReactNode, type RefObject } from 'react';
 import { Bell, CheckCheck, X } from 'lucide-react';
 import { useNotices, type Notices } from '../hooks/useNotices';
 import { browserIsTabAccount, useContributions } from '../hooks/useContributions';
 import { toApp } from '../lib/basepath';
 import { PHONE_LOOK } from '../lib/phoneFrame';
-import { BUTTON_LG_MD, PAGE_HEADING, QUIET_BUTTON } from '../lib/chromeWords';
+import { BUTTON_LG_MD, HIT_48, QUIET_BUTTON } from '../lib/chromeWords';
 import { BUTTON_LOOK } from './addons/AddonParts';
-import { isNoticesStep, noticesAsScreen, noticesStep, withoutNoticesStep } from '../lib/noticesScreen';
+import { PHONE_FRAME_QUERY, browserNoticesHistory } from '../lib/noticesScreen';
 import { NothingYet } from './addons/AddonParts';
 import {
   NOTIFICATION_WORDS,
@@ -51,71 +51,89 @@ export function NoticesBell() {
 
 interface NoticesShared {
   notices: Notices;
-  /** The notifications show as a screen of their own (a phone, 15.C6). */
+  /** The web shows the phone's frame: the bell opens the screen (15.C6). */
+  phoneFrame: boolean;
+  /** The notifications show as a screen of their own. */
   screen: boolean;
-  /** Opens the screen: a step in the history (lib/noticesScreen.ts). */
+  /** Opens the screen: its step in the history (lib/noticesScreen.ts). */
   openScreen: () => void;
-  /** Closes it: the step back, or where the screen came with the page
-   *  (a reload onto its step), the step's mark taken off in place. */
+  /** Closes it: one step back, to the page under it. */
   closeScreen: () => void;
-  /** Closes it where a view of the rail or a tab was chosen, which adds
-   *  its own step. */
-  leaveScreen: () => void;
+  /** A view was chosen while the frame shows (lib/noticesScreen.ts,
+   *  viewChosen). */
+  viewChosen: (samePlace: boolean, push: () => void) => void;
+  /** The screen's list, where the focus stays after mark all read. */
+  screenList: MutableRefObject<HTMLDivElement | null>;
 }
 
 const NoticesContext = createContext<NoticesShared | null>(null);
 
-/** Whether this device shows the notifications as a screen: its screen's
- *  short side, held either way (15.C6). */
-function phoneScreen(): boolean {
-  return noticesAsScreen(window.screen.width, window.screen.height);
+/** Whether the window shows the phone's frame, as it changes. */
+function usePhoneFrame(): boolean {
+  const [phone, setPhone] = useState(() => window.matchMedia(PHONE_FRAME_QUERY).matches);
+  useEffect(() => {
+    const query = window.matchMedia(PHONE_FRAME_QUERY);
+    const changed = () => setPhone(query.matches);
+    query.addEventListener('change', changed);
+    changed();
+    return () => query.removeEventListener('change', changed);
+  }, []);
+  return phone;
 }
 
 /**
  * The person's notifications, once for the frame: the bell counts them, and
  * the panel or the screen lists them, so a read, a delete or mark all read
- * shows in both at once.
+ * shows in both at once. The screen shows while the history's step is the
+ * screen's and the window shows the phone's frame.
  */
 export function NoticesProvider({ children }: { children: ReactNode }) {
   const notices = useNotices();
-  const [screen, setScreen] = useState(() => isNoticesStep(window.history.state) && phoneScreen());
-  const openedHere = useRef(false);
+  const phoneFrame = usePhoneFrame();
+  const steps = browserNoticesHistory();
+  const [onStep, setOnStep] = useState(() => steps.isOpen());
+  const screenList = useRef<HTMLDivElement | null>(null);
   const { refresh } = notices;
 
   const openScreen = useCallback(() => {
-    if (!isNoticesStep(window.history.state)) window.history.pushState(noticesStep(window.history.state), '');
-    openedHere.current = true;
-    setScreen(true);
+    steps.open();
+    setOnStep(steps.isOpen());
     refresh();
-  }, [refresh]);
+  }, [steps, refresh]);
 
-  const closeScreen = useCallback(() => {
-    if (openedHere.current) {
-      // Back to the page's own step: App mounts the page again as it was.
-      window.history.back();
-      return;
-    }
-    window.history.replaceState(withoutNoticesStep(window.history.state), '');
-    setScreen(false);
-  }, []);
+  const closeScreen = useCallback(() => steps.close(), [steps]);
 
-  const leaveScreen = useCallback(() => setScreen(false), []);
+  const viewChosen = useCallback(
+    (samePlace: boolean, push: () => void) => {
+      steps.viewChosen(samePlace, push);
+      setOnStep(steps.isOpen());
+    },
+    [steps],
+  );
 
   // A step back or forward shows the screen where it lands on its step,
   // and the page where it doesn't.
   useEffect(() => {
-    const onPop = () => setScreen(isNoticesStep(window.history.state) && phoneScreen());
+    const onPop = () => setOnStep(steps.isOpen());
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
-  }, []);
+  }, [steps]);
 
-  // The server has no notifications here (any more): nothing to show.
+  // The screen's step where the window shows the computer's frame - grown
+  // wider, or loaded at that width onto it - or where the server has no
+  // notifications (any more): one step back, so no step shows nothing new.
+  const unavailable = notices.list === null;
+  const [answered, setAnswered] = useState(false);
   useEffect(() => {
-    if (screen && notices.list === null && openedHere.current) closeScreen();
-  }, [screen, notices.list, closeScreen]);
+    if (!unavailable) setAnswered(true);
+  }, [unavailable]);
+  useEffect(() => {
+    if (onStep && (!phoneFrame || (answered && unavailable))) closeScreen();
+  }, [onStep, phoneFrame, answered, unavailable, closeScreen]);
 
+  const screen = onStep && phoneFrame;
   return (
-    <NoticesContext.Provider value={{ notices, screen, openScreen, closeScreen, leaveScreen }}>
+    <NoticesContext.Provider value={{ notices, phoneFrame, screen, openScreen, closeScreen, viewChosen, screenList }}>
       {children}
     </NoticesContext.Provider>
   );
@@ -129,17 +147,24 @@ export function useNoticesShared(): NoticesShared {
 }
 
 function BellAndList() {
-  const { notices, screen, openScreen, closeScreen } = useNoticesShared();
+  const { notices, phoneFrame, screen, openScreen, closeScreen } = useNoticesShared();
   const { list, refresh } = notices;
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const bellRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
 
-  // No list to show: nothing left open for when there is one again.
+  // No list to show, or the phone's frame now: no panel left open.
   useEffect(() => {
-    if (!list) setOpen(false);
-  }, [list]);
+    if (!list || phoneFrame) setOpen(false);
+  }, [list, phoneFrame]);
+
+  // The screen closed: the focus back on the bell, which shows again.
+  const screenWas = useRef(screen);
+  useEffect(() => {
+    if (screenWas.current && !screen) bellRef.current?.focus();
+    screenWas.current = screen;
+  }, [screen]);
 
   // The list closes on a click outside it, and on Escape, back to the bell.
   useEffect(() => {
@@ -162,9 +187,9 @@ function BellAndList() {
 
   if (!list) return null;
   const unread = list.unread;
-  // On a phone the bell opens the screen (15.C6); a second press, where
-  // the bell shows beside it, closes it.
-  const asScreen = phoneScreen();
+  // In the phone's frame the bell opens the screen (15.C6); in the
+  // computer's, the panel under it (15.3).
+  const asScreen = phoneFrame;
 
   const toggle = () => {
     if (asScreen) {
@@ -223,18 +248,26 @@ function BellAndList() {
 
 /** mark all read: every notification read at once; the focus stays where
  *  the list is. */
-function MarkAllRead({ keepFocus, className }: { keepFocus?: RefObject<HTMLElement | null>; className: string }) {
+function MarkAllRead({
+  keepFocus,
+  className,
+  icon = true,
+}: {
+  keepFocus: RefObject<HTMLElement | null>;
+  className: string;
+  icon?: boolean;
+}) {
   const { notices } = useNoticesShared();
   return (
     <button
       type="button"
       onClick={() => {
         notices.readAll();
-        keepFocus?.current?.focus();
+        keepFocus.current?.focus();
       }}
       className={className}
     >
-      <CheckCheck className="w-4 h-4" aria-hidden="true" />
+      {icon ? <CheckCheck className="w-4 h-4" aria-hidden="true" /> : null}
       {NOTIFICATION_WORDS.markAllRead}
     </button>
   );
@@ -287,32 +320,30 @@ function NoticeItems({
   );
 }
 
-/** mark all read at the right of the screen's bar on a phone, while any
- *  is unread (figure 15.5): the quiet button at its large size. */
+/** mark all read at the right of the screen's bar, while any is unread
+ *  (figure 15.5): the quiet button at its large size, its words alone, as
+ *  the figure draws it, so it fits beside "notifications" at 360 px. After
+ *  it the focus stays in the list. */
 export function NoticesBarEnd() {
-  const { notices } = useNoticesShared();
+  const { notices, screenList } = useNoticesShared();
   if (!notices.list || notices.list.unread === 0) return null;
-  return <MarkAllRead className={`ml-auto shrink-0 ${BUTTON_LG_MD} ${BUTTON_LOOK.quiet}`} />;
+  return <MarkAllRead keepFocus={screenList} icon={false} className={NOTICES_BAR_BUTTON} />;
 }
 
+/** mark all read in the screen's bar: the large quiet button, narrower at
+ *  its sides than the standard's, after the heading. */
+export const NOTICES_BAR_BUTTON = `ml-auto shrink-0 ${BUTTON_LG_MD} !px-3 ${BUTTON_LOOK.quiet}`;
+
 /**
- * The notifications as a screen of their own, on a phone (15.4; 15.C6):
- * the list across the page, under the screen's bar. Where the frame's
- * header shows instead of that bar - a phone held sideways, wider than a
- * phone upright - the screen heads itself, with mark all read beside.
+ * The notifications as a screen of their own, in the phone's frame (15.4;
+ * 15.C6): the list across the page, under the screen's bar.
  */
 export function NoticesScreen() {
-  const { notices, leaveScreen } = useNoticesShared();
-  const listRef = useRef<HTMLDivElement | null>(null);
-  const unread = notices.list?.unread ?? 0;
+  const { screenList } = useNoticesShared();
   return (
     <NoticesBoundary>
-      <div ref={listRef} tabIndex={-1} className="focus:outline-none">
-        <div className="hidden md:flex items-start justify-between gap-4">
-          <h1 className={PAGE_HEADING}>{NOTIFICATION_WORDS.name}</h1>
-          {unread > 0 ? <MarkAllRead keepFocus={listRef} className={`shrink-0 ${BUTTON_LG_MD} ${BUTTON_LOOK.quiet}`} /> : null}
-        </div>
-        <NoticeItems keepFocus={listRef} onLeave={leaveScreen} className="-mx-4 -mt-4 border-b border-chino-border md:m-0 md:border" />
+      <div ref={screenList} tabIndex={-1} className="focus:outline-none">
+        <NoticeItems keepFocus={screenList} onLeave={() => undefined} className="border-b border-chino-border" />
       </div>
     </NoticesBoundary>
   );
@@ -361,7 +392,7 @@ function NoticeRow({
       <button
         type="button"
         onClick={onDelete}
-        className="shrink-0 m-1 p-1.5 text-chino-muted hover:text-white hover:bg-chino-surface-2"
+        className={`relative shrink-0 mt-2.5 mr-2.5 p-1.5 text-chino-muted hover:text-white hover:bg-chino-surface-2 ${HIT_48}`}
         title={NOTIFICATION_WORDS.delete}
         aria-label={deleteLabel(n.title)}
       >

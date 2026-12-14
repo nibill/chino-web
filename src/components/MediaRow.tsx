@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { MediaCard } from './MediaCard';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { PART_HEADING, SEE_ALL, SEE_ALL_LOOK } from '../lib/chromeWords';
-import { STILL_CARD_WIDTH } from '../lib/homeStills';
+import { STILL_CARD_WIDTH, type StillPicture } from '../lib/homeStills';
 
 /** A card's place in a row, at the width the library's posters have on each
  *  screen: an addon's rows hold their cards at it too. */
@@ -33,7 +33,7 @@ interface Media {
   // Mark-as-watched toggle collapses the card out of the row.
   onRemoveFromContinueWatching?: () => void;
   dropWhenWatched?: boolean;
-  still?: 'cover' | 'contain';
+  stills?: readonly StillPicture[];
   caption?: string;
 }
 

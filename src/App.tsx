@@ -12,6 +12,7 @@ import { UpdateAvailable } from './components/UpdateAvailable';
 import { AddonPageRoute } from './components/addons/AddonPage';
 import { addonPageRoute } from './lib/addonPages';
 import { viewOfPath } from './lib/viewAddress';
+import { browserNoticesHistory } from './lib/noticesScreen';
 
 // Tiny pathname-based router. A handful of top-level routes plus the SPA
 // root:
@@ -90,11 +91,16 @@ export function App() {
     pops: 0,
   }));
   useEffect(() => {
-    const onPop = () => setRoute((was) => ({
-      path: stripBase(window.location.pathname),
-      search: window.location.search,
-      pops: was.pops + 1,
-    }));
+    const onPop = () => {
+      // Only the notifications' screen came or went, at the same address:
+      // the page under it stays as it is (lib/noticesScreen.ts).
+      if (browserNoticesHistory().popped()) return;
+      setRoute((was) => ({
+        path: stripBase(window.location.pathname),
+        search: window.location.search,
+        pops: was.pops + 1,
+      }));
+    };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);

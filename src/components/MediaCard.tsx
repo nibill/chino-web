@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, MoreVertical, Play, X } from 'lucide-react';
 import { FadeImage } from './FadeImage';
+import { stillAfter, type StillPicture } from '../lib/homeStills';
 import { useWatchlist } from '../hooks/useUserFlags';
 import { useWatchedToggle } from '../hooks/useWatchedToggle';
 import { usePlayTitle } from '../hooks/usePlayTitle';
@@ -43,11 +44,13 @@ interface MediaCardProps {
   // without it look as they always have.
   credit?: string;
   // A still, 16:9, in place of the poster: home's continue watching and
-  // next up (docs/chino, home 4.6.2). 'contain' shows a poster whole in the
-  // frame where the title has no still (lib/homeStills.ts).
-  still?: 'cover' | 'contain';
+  // next up (docs/chino, home 4.6.2). The pictures it tries in order, one
+  // that doesn't load giving way to the next and the last to the
+  // placeholder (lib/homeStills.ts); `image` is not used then.
+  stills?: readonly StillPicture[];
   // What the card says under its name in place of the year and the
-  // rating: continue watching's "S01E03 · 24 min left".
+  // rating, in the mono face: continue watching's "S01E03 · 24 min left",
+  // next up's "S01E02 · Gran Dillama". An empty one keeps its line.
   caption?: string;
 }
 
@@ -62,7 +65,9 @@ interface MediaCardProps {
  * and on Continue watching its removal. A button over a picture has the
  * picture's contrast, and a smaller one reads as another button.
  */
-export function MediaCard({ id, title, image, year, rating, type, episode, progress, watchedAt, onRemoveFromContinueWatching, dropWhenWatched, credit, still, caption }: MediaCardProps) {
+export function MediaCard({ id, title, image, year, rating, type, episode, progress, watchedAt, onRemoveFromContinueWatching, dropWhenWatched, credit, stills, caption }: MediaCardProps) {
+  const still = stills !== undefined;
+  const [picture, setPicture] = useState<StillPicture>(() => stills?.[0] ?? { src: '', fit: 'cover' });
   const watchlist = useWatchlist();
   const inWatchlist = id ? watchlist.has(id) : false;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -147,12 +152,22 @@ export function MediaCard({ id, title, image, year, rating, type, episode, progr
             placeholder (title initials, square corners) instead of a
             broken-image glyph or empty box. */}
         <FadeImage
-          src={image}
+          src={still ? picture.src : image}
           alt={title}
           fallbackTitle={title}
-          className={`w-full h-full ${still === 'contain' ? 'object-contain' : 'object-cover'}`}
+          className={`w-full h-full ${still && picture.fit === 'contain' ? 'object-contain' : 'object-cover'}`}
           loading="lazy"
           decoding="async"
+          onError={
+            still
+              ? (e) => {
+                  const next = stillAfter(stills, picture.src);
+                  // The next picture loads at once; none left, the placeholder.
+                  if (next.src) e.currentTarget.src = next.src;
+                  setPicture(next);
+                }
+              : undefined
+          }
         />
 
         {/* The status marks, marks and not buttons: the card stays
@@ -176,7 +191,7 @@ export function MediaCard({ id, title, image, year, rating, type, episode, progr
           <h3 className="text-chino-text font-medium truncate">{title}</h3>
 
           {caption !== undefined ? (
-            <div className="mt-1 text-sm text-chino-muted truncate">{caption}</div>
+            <div className="mt-1 min-h-5 font-mono text-[0.8125rem] leading-5 text-chino-muted truncate">{caption}</div>
           ) : episode ? (
             // Episode subtitle mirrors the movie year·rating row so the
             // card stays the same height as its siblings in the Continue

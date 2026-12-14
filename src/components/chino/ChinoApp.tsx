@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ChinoSidebar } from './ChinoSidebar';
 import { ChinoMobileNav } from './ChinoMobileNav';
 import { Header } from '../Header';
@@ -19,7 +19,6 @@ import { pathOfView } from '../../lib/viewAddress';
 import { AddonToaster } from '../addons/AddonActions';
 import { NoticesBarEnd, NoticesProvider, NoticesScreen, useNoticesShared } from '../NoticesBell';
 import { NOTIFICATION_WORDS } from '../../lib/notices';
-import { isNoticesStep, withoutNoticesStep } from '../../lib/noticesScreen';
 
 /** A page inside the frame that is none of the rail's views or the tabs: an
  *  addon's page (docs/chino, addons in the apps, 19.5.3 and 19.5.4). `bar`
@@ -59,7 +58,7 @@ export function ChinoApp(props: ChinoAppProps = {}) {
 }
 
 function Frame({ initialSearchQuery, initialSection, page }: ChinoAppProps) {
-  const { screen: onNotices, leaveScreen, closeScreen: closeNotices } = useNoticesShared();
+  const { screen: onNotices, viewChosen, closeScreen: closeNotices } = useNoticesShared();
   const [activeSection, setActiveSection] = useState(
     page ? NO_VIEW : initialSearchQuery !== undefined ? 'search' : initialSection ?? 'home',
   );
@@ -70,19 +69,22 @@ function Frame({ initialSearchQuery, initialSection, page }: ChinoAppProps) {
   // leaves the search's (/search?q=…) or an addon's page's address behind.
   // pushState is enough: the inner state has already advanced; a step back
   // mounts the shell again on the address it goes to (App.tsx).
+  //
+  // With the notifications' screen open, the view at the address shown
+  // closes it - one step back - and another view is pushed on top of the
+  // screen's step, so back comes to the screen again (lib/noticesScreen.ts).
   const changeSection = (s: string) => {
-    // A view chosen leaves the notifications' screen; back comes to it.
-    leaveScreen();
     setActiveSection(s);
     const to = pathOfView(s);
-    if (to === null) return;
+    if (to === null) {
+      closeNotices();
+      return;
+    }
     const path = stripBase(window.location.pathname);
+    const samePlace = path === to && !window.location.search;
     // The entry says it was reached from the app, so a screen's back arrow
     // steps back to it (settings on a phone, 2.C5).
-    if (path !== to || window.location.search) window.history.pushState(inAppEntry(), '', toApp(to));
-    // The same view's address, nothing pushed: the screen's step becomes
-    // the view's again, so a reload doesn't bring the screen back.
-    else if (isNoticesStep(window.history.state)) window.history.replaceState(withoutNoticesStep(window.history.state), '');
+    viewChosen(samePlace, () => window.history.pushState(inAppEntry(), '', toApp(to)));
   };
 
   // Settings on a phone: the back arrow and its name in place of the bar,
@@ -98,8 +100,8 @@ function Frame({ initialSearchQuery, initialSection, page }: ChinoAppProps) {
   // staying (docs/chino, notifications 15.4; 15.C6).
   const screenBar = onNotices
     ? (
-        <ScreenBar onBack={closeNotices}>
-          <h1 className={SCREEN_BAR.name}>{NOTIFICATION_WORDS.name}</h1>
+        <ScreenBar onBack={closeNotices} focusBack>
+          <h1 className={`${SCREEN_BAR.name} shrink-0`}>{NOTIFICATION_WORDS.name}</h1>
           <NoticesBarEnd />
         </ScreenBar>
       )
@@ -113,11 +115,17 @@ function Frame({ initialSearchQuery, initialSection, page }: ChinoAppProps) {
         )
       : null;
 
+  // The page under the notifications' screen stays, out of reach: no
+  // focus, nothing read out, until the screen closes.
+  const mainRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    mainRef.current?.toggleAttribute('inert', onNotices);
+  }, [onNotices]);
+
   // While the notifications' screen shows, no view is current.
   const shownView = onNotices ? NO_VIEW : activeSection;
 
   const renderSection = () => {
-    if (onNotices) return <NoticesScreen />;
     if (onPage) return onPage.body;
     switch (activeSection) {
       case 'home':
@@ -144,28 +152,33 @@ function Frame({ initialSearchQuery, initialSection, page }: ChinoAppProps) {
       <ChinoSidebar activeSection={shownView} onSectionChange={changeSection} />
 
       <div className="flex-1 flex flex-col overflow-hidden">
-        {screenBar ? (
-          <>
-            {/* A phone shows the screen's own bar in place of its bar. */}
-            <div className="hidden md:block">
-              <Header onSettings={() => changeSection('settings')} onHome={() => changeSection('home')} view={shownView} />
-            </div>
-            {screenBar}
-          </>
-        ) : (
+        {/* The header stays mounted, its bell and search with it: a phone
+            shows the screen's own bar in its place. */}
+        <div className={screenBar ? 'hidden md:block' : undefined}>
           <Header onSettings={() => changeSection('settings')} onHome={() => changeSection('home')} view={shownView} />
-        )}
+        </div>
+        {screenBar}
 
         {/* Below md, the room the phone's bottom bar covers: its 56 px
             and the home indicator's inset under it (index.css). */}
-        <main className="flex-1 overflow-y-auto pb-[var(--chino-bottom-bar)] md:pb-0">
-          {/* p-4 (1rem) on all breakpoints so the section content
-              lines up with the search bar's px-4 (1rem) in Header —
-              no jog between header content and main content edges. */}
-          <div className="p-4">
-            {renderSection()}
-          </div>
-        </main>
+        <div className="relative flex-1 min-h-0 flex flex-col">
+          <main className="flex-1 overflow-y-auto pb-[var(--chino-bottom-bar)] md:pb-0" ref={mainRef}>
+            {/* p-4 (1rem) on all breakpoints so the section content
+                lines up with the search bar's px-4 (1rem) in Header —
+                no jog between header content and main content edges. */}
+            <div className="p-4">
+              {renderSection()}
+            </div>
+          </main>
+          {/* The notifications' screen over the page, which stays as it
+              is under it - its scroll, its rows - for when the screen
+              closes (15.C6). */}
+          {onNotices ? (
+            <div className="absolute inset-0 z-30 overflow-y-auto bg-chino-bg pb-[var(--chino-bottom-bar)]">
+              <NoticesScreen />
+            </div>
+          ) : null}
+        </div>
 
         <ChinoMobileNav activeSection={shownView} onSectionChange={changeSection} />
       </div>

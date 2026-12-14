@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { SCREEN_BAR } from '../../lib/phoneFrame';
 
@@ -9,10 +9,15 @@ import { SCREEN_BAR } from '../../lib/phoneFrame';
  * The tabs stay. From a computer's size on the frame's header stays, and
  * this bar is not there.
  */
-export function ScreenBar({ onBack, children }: { onBack: () => void; children: ReactNode }) {
+export function ScreenBar({ onBack, focusBack = false, children }: { onBack: () => void; focusBack?: boolean; children: ReactNode }) {
+  // A screen opened over the page takes the focus on its back arrow.
+  const back = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (focusBack) back.current?.focus();
+  }, [focusBack]);
   return (
     <div className={SCREEN_BAR.bar}>
-      <button type="button" onClick={onBack} aria-label={SCREEN_BAR.back} title={SCREEN_BAR.back} className={SCREEN_BAR.backButton}>
+      <button ref={back} type="button" onClick={onBack} aria-label={SCREEN_BAR.back} title={SCREEN_BAR.back} className={SCREEN_BAR.backButton}>
         <ArrowLeft className="w-5 h-5" aria-hidden />
       </button>
       {children}

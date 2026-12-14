@@ -102,7 +102,7 @@ test('2.C5: settings on a phone - the back arrow and "settings" in place of the 
   // says "settings"; its back arrow leaves the way settings was reached.
   assert.match(shell, /const onSettings = !onPage && activeSection === 'settings';/);
   assert.match(shell, /<ScreenBar onBack=\{leavePage\}>\s*<h1 className=\{SCREEN_BAR\.name\}>\{SETTINGS_WORDS\.heading\}<\/h1>\s*<\/ScreenBar>/);
-  assert.match(shell, /\{screenBar \? \(\s*<>[\s\S]*?<div className="hidden md:block">\s*<Header [\s\S]*?\/>\s*<\/div>\s*\{screenBar\}/);
+  assert.match(shell, /<div className=\{screenBar \? 'hidden md:block' : undefined\}>\s*<Header [\s\S]*?\/>\s*<\/div>\s*\{screenBar\}/);
   assert.match(shell, /if \(onSettings\) markEntry\(\);/);
   // The tabs stay.
   assert.match(shell, /<ChinoMobileNav activeSection=\{shownView\} onSectionChange=\{changeSection\} \/>/);

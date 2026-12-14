@@ -6,8 +6,11 @@
 
 import { episodeCode } from './episodeFiles.ts';
 
-/** A card's place in a row of stills: 16:9, wider than a poster's. */
-export const STILL_CARD_WIDTH = 'shrink-0 w-56 sm:w-64 md:w-72 lg:w-80';
+/** A card's place in a row of stills: 16:9, 224 px wide at every width, as
+ *  figure 4.5 draws them at 1280 (about 222 px, 16 px apart) - one card and
+ *  part of the next on a phone (4.4.1) - so turning a phone keeps their
+ *  size (4.4.3). */
+export const STILL_CARD_WIDTH = 'shrink-0 w-56';
 
 /**
  * The time left, rounded up to the minute so the last half minute is
@@ -24,6 +27,16 @@ export function timeLeftText(positionSec: number, durationSec: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   return rest > 0 ? `${hours} h ${rest} min left` : `${hours} h left`;
+}
+
+/** What a next up card says under its show's name: the episode's code and
+ *  name, "S01E02 · Gran Dillama"; the code alone where it has no name. */
+export function nextUpLine(entry: { season_number?: number; episode_number?: number; episodeEnd?: number; title?: string }): string {
+  const code =
+    entry.season_number != null && entry.episode_number != null
+      ? episodeCode(entry.season_number, entry.episode_number, entry.episodeEnd)
+      : '';
+  return [code, entry.title ?? ''].filter(Boolean).join(' · ');
 }
 
 /** What a continue watching card says under its name: the time left, an
@@ -51,14 +64,28 @@ export interface StillPicture {
 }
 
 /**
- * A card's still, from what the server already gives: an episode's still
- * and a title's backdrop both come as its `backdrop_url`. Where a title has
- * neither, the spec says nothing: its poster shows whole inside the frame,
- * never stretched or cut to 16:9, and with no poster either the frame shows
- * the design system's artwork placeholder (src '').
+ * The pictures a still card tries, in order, from what the server already
+ * gives: an episode's still or a title's backdrop, both its `backdrop_url`,
+ * filling the frame; then - where a title has neither, or it doesn't load -
+ * its poster whole inside the frame, never stretched or cut to 16:9 (the
+ * spec says nothing for that case). Empty: the frame shows the design
+ * system's artwork placeholder.
  */
+export function stillPictures(item: { backdrop_url?: string; poster_url?: string }): StillPicture[] {
+  const pictures: StillPicture[] = [];
+  if (item.backdrop_url) pictures.push({ src: item.backdrop_url, fit: 'cover' });
+  if (item.poster_url) pictures.push({ src: item.poster_url, fit: 'contain' });
+  return pictures;
+}
+
+/** The first picture to try (stillPictures); src '' for the placeholder. */
 export function stillOf(item: { backdrop_url?: string; poster_url?: string }): StillPicture {
-  if (item.backdrop_url) return { src: item.backdrop_url, fit: 'cover' };
-  if (item.poster_url) return { src: item.poster_url, fit: 'contain' };
-  return { src: '', fit: 'cover' };
+  return stillPictures(item)[0] ?? { src: '', fit: 'cover' };
+}
+
+/** The picture after `failed`, where it didn't load: the next one, else the
+ *  placeholder (src ''). */
+export function stillAfter(pictures: readonly StillPicture[], failed: string): StillPicture {
+  const at = pictures.findIndex((p) => p.src === failed);
+  return (at >= 0 ? pictures[at + 1] : undefined) ?? { src: '', fit: 'cover' };
 }

@@ -689,9 +689,12 @@ test('15.C1: the words of 15.9 - notifications, never notices; mark all read, op
   assert.match(code, /aria-label=\{deleteLabel\(n\.title\)\}/);
   // mark all read is the quiet button: in the panel, and at its large
   // size in the screen's bar and head on a phone (figure 15.5).
-  assert.match(code, /className=\{className\}\s*>\s*<CheckCheck[^>]*\/>\s*\{NOTIFICATION_WORDS\.markAllRead\}/);
+  assert.match(code, /className=\{className\}\s*>\s*\{icon \? <CheckCheck[^>]*\/> : null\}\s*\{NOTIFICATION_WORDS\.markAllRead\}/);
   assert.match(code, /<MarkAllRead keepFocus=\{panelRef\} className=\{QUIET_BUTTON\} \/>/);
-  assert.match(code, /<MarkAllRead className=\{`ml-auto shrink-0 \$\{BUTTON_LG_MD\} \$\{BUTTON_LOOK\.quiet\}`\} \/>/);
+  // In the screen's bar its words alone, as figure 15.5 draws it, the focus
+  // kept in the list after it.
+  assert.match(code, /<MarkAllRead keepFocus=\{screenList\} icon=\{false\} className=\{NOTICES_BAR_BUTTON\} \/>/);
+  assert.match(code, /NOTICES_BAR_BUTTON = `ml-auto shrink-0 \$\{BUTTON_LG_MD\} !px-3 \$\{BUTTON_LOOK\.quiet\}`/);
 });
 
 test("15.C2: none yet is the design system's empty state of the nothing-yet kind, \"no notifications yet\", with nothing under it", () => {

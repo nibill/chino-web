@@ -7,25 +7,25 @@ import { useZapAppStartWarm } from '../../hooks/useZapPrefetch';
 import { CouldntLoad } from '../CouldntLoad';
 import { couldntLoad } from '../../lib/loadFailure';
 import { HOME_ROWS } from '../../lib/chromeWords';
-import { continueLine, stillOf } from '../../lib/homeStills';
+import { continueLine, nextUpLine, stillPictures } from '../../lib/homeStills';
 
 // cwToCard maps a continue-watching / next-up row to the MediaCard
 // props shape MediaRow consumes. Both rows show stills, 16:9 (docs/chino,
 // home 4.6.2; 4.C11): an episode's still or a title's backdrop
 // (lib/homeStills.ts). An episode's card is named after its show.
 // continue watching says the time left under the name, "S01E03 · 24 min
-// left"; next up the episode's code and name, "S01E02 · Gran Dillama". The
+// left"; next up the episode's code and name, "S01E02 · Gran Dillama"; both
+// lines alike, muted, in the mono face (figure 4.5). The
 // progress bar only renders when there's a saved position (`up_next` rows
 // have 0).
 function cwToCard(it: ContinueWatchingEntry, onRemove?: (id: string) => void) {
   const isEpisode = it.type === 'episode';
-  const picture = stillOf(it);
   return {
     id: it.id,
     title: isEpisode && it.series_title ? it.series_title : it.title,
-    image: picture.src,
-    still: picture.fit,
-    caption: it.up_next ? undefined : continueLine(it),
+    image: '',
+    stills: stillPictures(it),
+    caption: it.up_next ? nextUpLine(it) : continueLine(it),
     type: (isEpisode
       ? 'series'
       : it.type === 'album' || it.type === 'track'

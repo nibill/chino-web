@@ -18,7 +18,9 @@ import {
   watchlistPress,
   type ActionMeaning,
 } from '../lib/titleActions';
+import type { MarkOutcome } from '../lib/markDay';
 import { AddToListPicker } from './AddToListPicker';
+import { MarkDayDialog } from './MarkDayDialog';
 
 // The title actions (docs/chino, title actions; lib/titleActions.ts): add to
 // list, watched and liked, one size and one look wherever they are - a
@@ -112,7 +114,7 @@ function ActionToggle({
   meaning: ActionMeaning;
   on: boolean;
   name: string;
-  onToggle: () => void;
+  onToggle: (button: HTMLElement) => void;
   children: ReactNode;
 }) {
   return (
@@ -120,7 +122,7 @@ function ActionToggle({
       type="button"
       onClick={(e) => {
         e.stopPropagation();
-        onToggle();
+        onToggle(e.currentTarget);
       }}
       className={`${ICON_BUTTON} shrink-0 ${actionLook(meaning, on)} ${FOCUS} flex items-center justify-center transition-colors`}
       aria-label={name}
@@ -131,12 +133,39 @@ function ActionToggle({
   );
 }
 
-/** Watched: a check, outlined, or dark on green. */
-export function WatchedToggle({ watched, onToggle }: { watched: boolean; onToggle: () => void }) {
+/** Watched: a check, outlined, or dark on green. Marking asks for the day
+ *  first (16.C30); taking the mark off is one press, no question. */
+export function WatchedToggle({
+  watched,
+  onMark,
+  onUnmark,
+}: {
+  watched: boolean;
+  /** Marks on `day` ("YYYY-MM-DD"), or Today when none; says whether the day was refused. */
+  onMark: (day: string | null) => Promise<MarkOutcome>;
+  onUnmark: () => void;
+}) {
+  const [asking, setAsking] = useState(false);
+  const returnTo = useRef<HTMLElement | null>(null);
   return (
-    <ActionToggle meaning="watched" on={watched} name={watchedName(watched)} onToggle={onToggle}>
-      <Check aria-hidden className={`w-5 h-5 ${watched ? 'stroke-[3]' : ''}`} />
-    </ActionToggle>
+    <>
+      <ActionToggle
+        meaning="watched"
+        on={watched}
+        name={watchedName(watched)}
+        onToggle={(el) => {
+          if (watched) {
+            onUnmark();
+            return;
+          }
+          returnTo.current = el;
+          setAsking(true);
+        }}
+      >
+        <Check aria-hidden className={`w-5 h-5 ${watched ? 'stroke-[3]' : ''}`} />
+      </ActionToggle>
+      {asking ? <MarkDayDialog mark={onMark} returnTo={returnTo.current} onClose={() => setAsking(false)} /> : null}
+    </>
   );
 }
 

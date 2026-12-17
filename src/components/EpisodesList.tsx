@@ -346,10 +346,14 @@ function EpisodeRow({
         >
           <WatchedToggle
             watched={watched}
-            onToggle={() => {
-              const next = !watched;
-              setWatchedOverride(next);
-              void toggleWatched(ep.id, next);
+            onMark={async (day) => {
+              const outcome = await toggleWatched(ep.id, true, day);
+              if (outcome === 'marked') setWatchedOverride(true);
+              return outcome;
+            }}
+            onUnmark={() => {
+              setWatchedOverride(false);
+              void toggleWatched(ep.id, false);
             }}
           />
           <AddToListControl key={ep.id} itemId={ep.id} alignX="left" onPickerOpenChange={setPickerOpen} />

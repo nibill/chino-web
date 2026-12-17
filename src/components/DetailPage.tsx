@@ -412,10 +412,14 @@ export function DetailPage({ itemId }: DetailPageProps) {
               <AddToListControl key={itemId} itemId={itemId} />
               <WatchedToggle
                 watched={watched}
-                onToggle={() => {
-                  const next = !watched;
-                  setWatchedOverride(next);
-                  void toggleWatched(itemId, next);
+                onMark={async (day) => {
+                  const outcome = await toggleWatched(itemId, true, day);
+                  if (outcome === 'marked') setWatchedOverride(true);
+                  return outcome;
+                }}
+                onUnmark={() => {
+                  setWatchedOverride(false);
+                  void toggleWatched(itemId, false);
                 }}
               />
               <LikedToggle liked={liked} onToggle={() => void likes.toggle(itemId, !liked)} />

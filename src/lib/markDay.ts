@@ -1,0 +1,81 @@
+// Marking as watched asks for a day (docs/chino, settings 16.C30, words 16.9):
+// what the question says, what a mark sends and how chino-api's answer is read.
+// Pure: markDay.test.ts runs it under node --test.
+
+/** The words of the question (16.9, "Marking a day"). */
+export const MARK_DAY_WORDS = {
+  question: 'When did you watch it?',
+  today: 'Today',
+  chooseDay: 'choose a day',
+  mark: 'mark as watched',
+  cancel: 'cancel',
+  future: "A day can't be later than today.",
+} as const;
+
+/** The viewer's IANA time zone, as the browser has it. */
+export function viewerZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
+/** The calendar day of a moment in `zone`: "2026-12-17". */
+export function dayOf(now: Date, zone: string): string {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  return `${get('year')}-${get('month')}-${get('day')}`;
+}
+
+/** The chosen day, "YYYY-MM-DD", or null while none is chosen (or it is not a day). */
+export function validDay(typed: string): string | null {
+  return /^\d{4}-\d{2}-\d{2}$/.test(typed) && !Number.isNaN(Date.parse(`${typed}T00:00:00Z`)) ? typed : null;
+}
+
+/** A day the control can't take: later than today in the viewer's zone. */
+export function isFuture(day: string, today: string): boolean {
+  return day > today;
+}
+
+/** What marking sends: Today as it always did (no day, no body), a chosen
+ *  day as `watched_on` with the viewer's zone in `tz`. */
+export function markRequest(itemId: string, day: string | null, zone: string): { url: string; body?: string; headers: Record<string, string> } {
+  const base = `/api/v1/me/items/${encodeURIComponent(itemId)}/watched`;
+  if (!day) return { url: base, headers: {} };
+  return { url: `${base}?tz=${encodeURIComponent(zone)}`, body: JSON.stringify({ watched_on: day }), headers: { 'Content-Type': 'application/json' } };
+}
+
+/** What the answer means for the question: kept, or a later day refused
+ *  (shown under the day), or anything else - not a thing the viewer can
+ *  fix in the question, so the mark is treated as sent, as before. */
+export type MarkOutcome = 'marked' | 'future';
+
+export async function markOutcome(res: { status: number; json: () => Promise<unknown> }): Promise<MarkOutcome> {
+  if (res.status !== 400) return 'marked';
+  try {
+    const body = (await res.json()) as { error?: string } | null;
+    return body?.error === 'watched_on_in_future' ? 'future' : 'marked';
+  } catch {
+    return 'marked';
+  }
+}
+
+/** Marks an item watched (on `day`, or as it goes today) and says whether
+ *  the server refused the day. A network error is swallowed: the caller's
+ *  optimism stands, a stale view resolves on the next load. */
+export async function postMark(
+  send: (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => Promise<{ status: number; json: () => Promise<unknown> }>,
+  token: string,
+  itemId: string,
+  day: string | null,
+  zone: string,
+): Promise<MarkOutcome> {
+  const req = markRequest(itemId, day, zone);
+  try {
+    const res = await send(req.url, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, ...req.headers },
+      ...(req.body !== undefined ? { body: req.body } : {}),
+    });
+    return await markOutcome(res);
+  } catch {
+    return 'marked';
+  }
+}

@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { Bookmark, Check, ChevronDown, Heart } from 'lucide-react';
+import { Bookmark, Check, ChevronDown, Heart, RotateCcw } from 'lucide-react';
 import { useWatchlist } from '../hooks/useUserFlags';
 import { LISTS_CHANGED, useMemberships } from '../hooks/useWatchlists';
 import {
@@ -18,7 +18,7 @@ import {
   watchlistPress,
   type ActionMeaning,
 } from '../lib/titleActions';
-import type { MarkOutcome } from '../lib/markDay';
+import { MARK_AGAIN_NAME, markAgainShown, watchedPress, type MarkOutcome } from '../lib/markDay';
 import { AddToListPicker } from './AddToListPicker';
 import { MarkDayDialog } from './MarkDayDialog';
 
@@ -134,7 +134,9 @@ function ActionToggle({
 }
 
 /** Watched: a check, outlined, or dark on green. Marking asks for the day
- *  first (16.C30); taking the mark off is one press, no question. */
+ *  first (16.C30); taking the mark off is one press, no question. A marked
+ *  item also offers mark again beside it: the same question, another viewing,
+ *  the mark stays on. */
 export function WatchedToggle({
   watched,
   onMark,
@@ -154,7 +156,7 @@ export function WatchedToggle({
         on={watched}
         name={watchedName(watched)}
         onToggle={(el) => {
-          if (watched) {
+          if (watchedPress(watched) === 'unmark') {
             onUnmark();
             return;
           }
@@ -164,7 +166,22 @@ export function WatchedToggle({
       >
         <Check aria-hidden className={`w-5 h-5 ${watched ? 'stroke-[3]' : ''}`} />
       </ActionToggle>
-      {asking ? <MarkDayDialog mark={onMark} returnTo={returnTo.current} onClose={() => setAsking(false)} /> : null}
+      {markAgainShown(watched) ? (
+        <ActionToggle
+          meaning="watched"
+          on={false}
+          name={MARK_AGAIN_NAME}
+          onToggle={(el) => {
+            returnTo.current = el;
+            setAsking(true);
+          }}
+        >
+          <RotateCcw aria-hidden className="w-5 h-5" />
+        </ActionToggle>
+      ) : null}
+      {asking ? (
+        <MarkDayDialog mark={onMark} returnTo={returnTo.current} onClose={() => setAsking(false)} />
+      ) : null}
     </>
   );
 }

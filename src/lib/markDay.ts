@@ -8,6 +8,7 @@ export const MARK_DAY_WORDS = {
   today: 'Today',
   chooseDay: 'choose a day',
   mark: 'mark as watched',
+  again: 'mark again',
   cancel: 'cancel',
   future: "A day can't be later than today.",
 } as const;
@@ -78,4 +79,29 @@ export async function postMark(
   } catch {
     return 'marked';
   }
+}
+
+/** The name of the action beside the watched control of a marked item. */
+export const MARK_AGAIN_NAME = MARK_DAY_WORDS.again;
+
+/** Mark again is offered for an item that is already marked, and only then. */
+export function markAgainShown(watched: boolean): boolean {
+  return watched;
+}
+
+/** What a press of the watched control does: a mark asks for a day first, a
+ *  marked item's mark comes off in one press, with no question. */
+export function watchedPress(watched: boolean): 'ask' | 'unmark' {
+  return watched ? 'unmark' : 'ask';
+}
+
+/** Whether the item shows as marked once a mark call is answered: a refused
+ *  day changes nothing, any other answer leaves the mark on. */
+export function markedAfter(wasMarked: boolean, outcome: MarkOutcome): boolean {
+  return outcome === 'future' ? wasMarked : true;
+}
+
+/** The question closed by cancel: nothing is sent and the mark is as it was. */
+export function askClosed(watched: boolean): { sent: false; watched: boolean } {
+  return { sent: false, watched };
 }

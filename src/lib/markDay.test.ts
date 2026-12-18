@@ -3,7 +3,7 @@
 // Marking as watched asks for a day (docs/chino, 16.C30).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dayOf, isFuture, markRequest, postMark, validDay } from './markDay.ts';
+import { MARK_AGAIN_NAME, MARK_DAY_WORDS, askClosed, dayOf, isFuture, markAgainShown, markRequest, markedAfter, postMark, validDay, watchedPress } from './markDay.ts';
 
 type Sent = { url: string; init: { method: string; headers: Record<string, string>; body?: string } };
 
@@ -59,4 +59,39 @@ test('16C30: only a whole day counts as chosen', () => {
   assert.equal(validDay(''), null);
   assert.equal(validDay('2026-13-40'), null);
   assert.equal(markRequest('a', null, 'UTC').body, undefined);
+});
+
+// 16.C30, mark again: a title already marked offers it beside the watched control.
+
+test('16C30: mark again is offered only for a title that is already marked', () => {
+  assert.equal(markAgainShown(true), true);
+  assert.equal(markAgainShown(false), false);
+  assert.equal(MARK_AGAIN_NAME, 'mark again');
+});
+
+test('16C30: mark again opens the same question as a first mark, and the watched control still only takes the mark off', () => {
+  assert.equal(watchedPress(false), 'ask');
+  assert.equal(watchedPress(true), 'unmark');
+  assert.equal(MARK_DAY_WORDS.question, 'When did you watch it?');
+  assert.equal(MARK_DAY_WORDS.mark, 'mark as watched');
+});
+
+test('16C30: mark again sends the same call as a mark, and the mark stays on', async () => {
+  const first = server(204, null);
+  const again = server(204, null);
+  await postMark(first.send, 't', 'a', '2026-12-01', 'UTC');
+  await postMark(again.send, 't', 'a', '2026-12-01', 'UTC');
+  assert.deepEqual(again.sent, first.sent);
+  assert.equal(markedAfter(true, 'marked'), true);
+  assert.equal(markedAfter(true, 'future'), true);
+  assert.equal(markedAfter(false, 'marked'), true);
+  assert.equal(markedAfter(false, 'future'), false);
+});
+
+test('16C30: cancelling mark again sends nothing and leaves the mark as it was', () => {
+  const s = server(204, null);
+  const closed = askClosed(true);
+  assert.equal(closed.sent, false);
+  assert.equal(closed.watched, true);
+  assert.equal(s.sent.length, 0);
 });

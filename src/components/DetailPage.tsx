@@ -15,6 +15,7 @@ import { FadeImage } from './FadeImage';
 import { CastNames, Starring } from './Credits';
 import { MetaItem } from './MetaItem';
 import { toApp } from '../lib/basepath';
+import { markedAfter } from '../lib/markDay';
 import { groupCredits } from '../lib/credits';
 import { languageName } from '../lib/languages';
 import { ratingBadge } from '../lib/ratings';
@@ -414,7 +415,7 @@ export function DetailPage({ itemId }: DetailPageProps) {
                 watched={watched}
                 onMark={async (day) => {
                   const outcome = await toggleWatched(itemId, true, day);
-                  if (outcome === 'marked') setWatchedOverride(true);
+                  setWatchedOverride(markedAfter(watched, outcome));
                   return outcome;
                 }}
                 onUnmark={() => {

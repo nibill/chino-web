@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { Season } from '../hooks/useSeriesEpisodes';
 import { useWatchedToggle } from '../hooks/useWatchedToggle';
 import { toApp } from '../lib/basepath';
+import { markedAfter } from '../lib/markDay';
 import { entryIds, episodeCode, fileEntries, type FileEntry } from '../lib/episodeFiles';
 import { ACTION_GAP } from '../lib/titleActions';
 import { FadeImage } from './FadeImage';
@@ -348,7 +349,7 @@ function EpisodeRow({
             watched={watched}
             onMark={async (day) => {
               const outcome = await toggleWatched(ep.id, true, day);
-              if (outcome === 'marked') setWatchedOverride(true);
+              setWatchedOverride(markedAfter(watched, outcome));
               return outcome;
             }}
             onUnmark={() => {
